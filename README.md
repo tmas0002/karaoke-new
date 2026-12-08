@@ -10,7 +10,7 @@ TV画面・スマホリモコン（スマモク）・管理画面に加え、別
 ```mermaid
 flowchart TD
     MIC["マイク 1・2"] -->|マイクケーブル| AIF["オーディオインターフェース・UR22C / M-Audio Duo"]
-    AIF -->|USB| RPI["ラズベリーパイ・[karaoke-mic-sender](https://github.comtmas0002/karaoke-mic-sender)"]
+    AIF -->|USB| RPI["ラズベリーパイ・[karaoke-mic-sender](https://github.com/karaoke-mic-sender)"]
     RPI -->|有線LAN・WebSocket| SRV["カラオケサーバー・karaoke-new"]
     SRV -.->|Wi-Fi| PHONE["スマホリモコン・管理画面"]
     SRV -.->|Wi-Fi| STICK["ネットスティック・スカパー端末"]
@@ -31,7 +31,7 @@ flowchart TD
 - **スマホリモコン入室**：固定URL（`/`）の直接アクセスを遮断し、TV画面に表示される**ワンタイムQRコード（`/join-room-example/<token>`）＋スキャン連動4桁入室PIN（60秒有効・最大3回まで再試行可能）**による2要素認証を搭載。
   - **管理画面アクセス保護**：`<ADMIN_PATH>`（例: `/admin-panel-example`） へのアクセス時にTV画面へ赤枠の警告メッセージ付き4桁管理者PINを表示。認証セッションは**10分間**で自動失効します。
   - **退室・ログアウト管理**：スマホリモコンヘッダーの「🚪 退室」ボタンから手動ログアウト（専用の退室完了画面へ遷移）できるほか、管理画面からの「全スマホ強制ログアウト（WebSocket即時切断）」および「🔒 管理者ログアウト」に対応。
-- **有線マイク専用機（`[karaoke-mic-sender](https://github.comtmas0002/karaoke-mic-sender)`）とのシームレス連携**
+- **有線マイク専用機（`[karaoke-mic-sender](https://github.com/karaoke-mic-sender)`）とのシームレス連携**
   - ラズパイから WebSocket で送信される `MIC1`（INPUT 1）・`MIC2`（INPUT 2）をスマホ枠（`1P`〜`5P`）と独立受信し、全7スロット・7色完全色分けで同時採点します（スマホ強制ログアウト時も有線マイク接続は切断されません）。
 - **TV画面 (`/tv`)**
   - 3カラムワイドUI（左サイドバー・中央歌詞＆音程モニター・右インフォカード）＋音楽＆歌声連動ライブステージパーティクル背景
