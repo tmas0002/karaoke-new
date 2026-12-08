@@ -7,7 +7,68 @@ document.head.appendChild(stTv);
 var root=document.getElementById("tv")||el("div",null,null,document.body);root.id="tv";
 root.style.cssText="position:fixed;inset:0;overflow:hidden;display:grid;grid-template-columns:116px 1fr 134px;gap:12px;padding:12px;background:linear-gradient(135deg,#0f172a 0%,#1e1b4b 50%,#09090b 100%);";
 var audio=document.getElementById("audio")||document.body.appendChild(document.createElement("audio"));
+var _tvAudioUnlocked=false;
+function unlockTvMicAudios(){
+  if(!_tvAudioUnlocked){
+    try{
+      var AC=window.AudioContext||window.webkitAudioContext;
+      if(AC){var c=new AC();var b=c.createBuffer(1,1,22050);var s=c.createBufferSource();s.buffer=b;s.connect(c.destination);s.start(0);if(c.state==="suspended")c.resume();}
+      _tvAudioUnlocked=true;
+    }catch(e){}
+  }
+  Object.keys(tvAudios).forEach(function(p){
+    var a=tvAudios[p];
+    if(a){a.muted=!tvMicOn;a.volume=Math.min(1,tvMicVol);a.play().catch(function(){});}
+  });
+}
+["pointerdown","touchstart","click"].forEach(function(ev){
+  document.addEventListener(ev,unlockTvMicAudios,{passive:true});
+});
 var tvMicOn=false,tvMicVol=0.85,tvPeers={},tvAudios={},tvIceQ={};
+var tvPcmCtx=null,tvPcmNode=null,tvPcmRings={},tvPcmPrimed={};
+function initTvPcmNode(){
+  if(tvPcmNode)return;
+  var AC=window.AudioContext||window.webkitAudioContext;
+  if(!tvPcmCtx||tvPcmCtx.state==="closed")tvPcmCtx=new AC();
+  tvPcmNode=tvPcmCtx.createScriptProcessor(4096,1,1);
+  tvPcmNode.onaudioprocess=function(ev){
+    var out=ev.outputBuffer.getChannelData(0);
+    out.fill(0);
+    if(!tvMicOn)return;
+    var ratio=(tvPcmCtx.sampleRate||48000)/16000,vol=Math.min(1,tvMicVol);
+    Object.keys(tvPcmRings).forEach(function(p){
+      var q=tvPcmRings[p];
+      if(!q||q.length===0){tvPcmPrimed[p]=false;return;}
+      if(!tvPcmPrimed[p]){if(q.length<3200)return;tvPcmPrimed[p]=true;}
+      var need=Math.ceil(out.length/ratio)+2;
+      if(q.length<need){tvPcmPrimed[p]=false;return;}
+      for(var i=0;i<out.length;i++){
+        var pos=i/ratio,idx=Math.floor(pos),frac=pos-idx;
+        var s0=q[idx]||0,s1=q[idx+1]||s0;
+        out[i]+=(s0+(s1-s0)*frac)*vol;
+      }
+      var consumed=Math.floor(out.length/ratio);
+      q.splice(0,consumed);
+      if(q.length>9600)q.splice(0,q.length-4000);
+    });
+  };
+  tvPcmNode.connect(tvPcmCtx.destination);
+}
+function playTvPcm(d){
+  if(!tvMicOn||!d||!d.pcm)return;
+  try{
+    initTvPcmNode();
+    if(tvPcmCtx.state==="suspended")tvPcmCtx.resume().catch(function(){});
+    var bin=atob(d.pcm),len=bin.length>>1,p=d.player||"MIC1";
+    if(!tvPcmRings[p])tvPcmRings[p]=[];
+    var q=tvPcmRings[p];
+    for(var i=0;i<len;i++){
+      var lo=bin.charCodeAt(i*2),hi=bin.charCodeAt(i*2+1);
+      var v=(hi<<8)|lo;if(v>=32768)v-=65536;
+      q.push(v/32768);
+    }
+  }catch(e){}
+}
 var leftBar=el("div","display:flex;flex-direction:column;gap:10px;height:100%;",null,root);
 var logoBox=el("div","background:linear-gradient(180deg,#ffffff,#e2e8f0);border:2px solid #94a3b8;border-radius:14px;padding:10px 6px;text-align:center;",null,leftBar);
 el("div","font-size:18px;font-weight:900;color:#2563eb;letter-spacing:1px;line-height:1.1;","OASYS",logoBox);
@@ -18,7 +79,7 @@ var bSideMon=makeSideBtn("🎤","テスト出力:OFF","#fde047","linear-gradient
 var bSideSc=makeSideBtn("🎙️","精密採点:ON","#fb923c","linear-gradient(180deg,#1e3a8a,#172554)");
 var bSideNext=makeSideBtn("⏭️","次の曲へ","#f472b6","linear-gradient(180deg,#1e3a8a,#172554)");
 bSideQr.onclick=function(){qrBox.style.display=(qrBox.style.display==="none")?"flex":"none";};
-bSideMon.onclick=function(){sendWS({type:"CONTROL",micEnabled:!tvMicOn});};
+bSideMon.onclick=function(){var nxt=!tvMicOn;sendWS({type:"CONTROL",micEnabled:nxt});sendWS({type:"MIC_TEST_MONITOR",enabled:nxt});};
 bSideSc.onclick=function(){sendWS({type:"CONTROL",scoring:!scoringEnabled});};
 bSideNext.onclick=function(){fetch("/api/next",{method:"POST"});};
 var mainMon=el("div","position:relative;height:100%;border-radius:20px;border:3px solid #60a5fa;background:radial-gradient(circle at 50% 42%,#1d4ed8 0%,#1e3a8a 45%,#0f172a 100%);box-shadow:inset 0 0 40px rgba(0,0,0,0.55);display:flex;flex-direction:column;justify-content:space-between;padding:14px 18px;overflow:hidden;",null,root);
@@ -221,7 +282,7 @@ function connectWS(){
     }else if(d.type==="HIDE_JOIN_PIN"){
       window._pinActive=false;if(window._pinTimer)clearTimeout(window._pinTimer);if(window._pinPop)window._pinPop.style.display="none";
       if(typeof qrPinLbl!=="undefined"){qrPinLbl.textContent="🔑 入室PIN: QR読取後に表示";qrPinLbl.style.background="#fde047";qrPinLbl.style.color="#0f172a";}
-    }else if(d.type==="QR_REFRESH"){refreshTvQr(d.token);}else if(d.type==="CMD"){
+    }else if(d.type==="PCM_AUDIO"){playTvPcm(d);}else if(d.type==="QR_REFRESH"){refreshTvQr(d.token);}else if(d.type==="CMD"){
       if(d.cmd==="RESTART"){audio.currentTime=0;audio.play();resetStats();}
       else if(d.cmd==="TOGGLE_PAUSE"){if(audio.paused)audio.play();else audio.pause();}
       else if(d.cmd==="STOP"){audio.pause();showResult();}

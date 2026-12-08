@@ -132,7 +132,7 @@ app.use((req, res, next) => {
 });
 app.use(express.static(path.join(__dirname, "public")));
 app.get("/tv", (req, res) => res.sendFile(path.join(__dirname, "public", "tv.html")));
-let validAdminSessions = new Map(); const ADMIN_SESSION_TTL_MS = 10 * 60 * 1000; setInterval(() => { const now = Date.now(); for (const [k, exp] of validAdminSessions.entries()) { if (now > exp) validAdminSessions.delete(k); } }, 60000);
+let validAdminSessions = new Map(); let micTestMonitorActive = false; const ADMIN_SESSION_TTL_MS = 10 * 60 * 1000; setInterval(() => { const now = Date.now(); for (const [k, exp] of validAdminSessions.entries()) { if (now > exp) validAdminSessions.delete(k); } }, 60000);
 let pendingAdminJoins = new Map();
 function isAdminAuthed(req) {
   const aid = parseCookies(req).karaoke_admin;
@@ -392,7 +392,7 @@ app.post("/api/next", (req, res) => {
   res.json({ ok: true });
 });
 
-wss.on("connection", (ws, req) => { const sid = parseCookies(req).karaoke_auth; if (sid) { if (validSessions.has(sid)) { ws._isPhoneClient = true; } }
+wss.on("connection", (ws, req) => { try { ws.send(JSON.stringify({ type: "MIC_TEST_MONITOR", enabled: micTestMonitorActive })); } catch(e){}  const sid = parseCookies(req).karaoke_auth; if (sid) { if (validSessions.has(sid)) { ws._isPhoneClient = true; } }
   ws.send(JSON.stringify({ type: "STATE", ...state }));
   ws.on("message", (raw, isBinary) => { if (isBinary) { wss.clients.forEach(c => { if (c !== ws && c.readyState === 1) c.send(raw, { binary: true }); }); return; }
     try {
@@ -405,7 +405,7 @@ wss.on("connection", (ws, req) => { const sid = parseCookies(req).karaoke_auth; 
         if (typeof d.scoring === "boolean") state.scoringEnabled = d.scoring; if (typeof d.guideVisible === "boolean") state.guideVisible = d.guideVisible; if (typeof d.micEnabled === "boolean") state.micEnabled = d.micEnabled; if (typeof d.micVolume === "number") state.micVolume = d.micVolume;
         if (d.cmd === "SET_SYNTH") state.synthVocal = !!d.value; if (d.cmd) broadcast({ type: "CMD", cmd: d.cmd, time: d.time, value: d.value });
         broadcastState();
-      } else if (["UI_SYNC", "TIME_UPDATE", "PCM_AUDIO", "PCM_AUDIO", "RTC_REQ", "RTC_OFFER", "RTC_ANSWER", "RTC_ICE", "RTC_STOP", "ADM_REQ", "ADM_OFFER", "ADM_ANSWER", "ADM_ICE", "ADM_STOP"].includes(d.type)) {
+      } else if (["UI_SYNC", "TIME_UPDATE", "PCM_AUDIO", "PCM_AUDIO", "RTC_REQ", "RTC_OFFER", "RTC_ANSWER", "RTC_ICE", "RTC_STOP", "ADM_REQ", "ADM_OFFER", "ADM_ANSWER", "ADM_ICE", "ADM_STOP", "MIC_TEST_MONITOR"].includes(d.type)) { if (d.type === "MIC_TEST_MONITOR") micTestMonitorActive = !!d.enabled;
         broadcast(d);
       }
     } catch (e) {}
@@ -413,6 +413,12 @@ wss.on("connection", (ws, req) => { const sid = parseCookies(req).karaoke_auth; 
 });
 
 const PORT = process.env.PORT || 7300;
+const dgram = require("dgram");
+const udpSrv = dgram.createSocket("udp4");
+udpSrv.on("message", (msg, rinfo) => {
+  if (msg.toString() === "KARAOKE_DISCOVER") udpSrv.send(Buffer.from("KARAOKE_HERE"), rinfo.port, rinfo.address);
+});
+udpSrv.bind(Number(PORT) + 1);
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`Jellyfin Karaoke Pro running on port ${PORT}`);
 });

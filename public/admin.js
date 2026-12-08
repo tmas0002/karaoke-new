@@ -73,6 +73,56 @@ var bAdminScore=makeBigBtn("🎤","精密採点機能: ON","linear-gradient(180d
 var bVoc=makeBigBtn("🤖","ボカロ解析: OFF","linear-gradient(180deg,#18181b,#09090b)","#64748b","#cbd5e1",sysGrid);
 // マイクテストモニター専用バー
 var admMicMon=false,admMicVol=0.85,admRtcPeers={},admRtcAudios={};
+var admPcmCtx=null,admPcmNode=null,admPcmRings={},admPcmPrimed={},admActiveWiredMics={};
+function initAdmPcmNode(){
+  if(admPcmNode)return;
+  var AC=window.AudioContext||window.webkitAudioContext;
+  if(!admPcmCtx||admPcmCtx.state==="closed")admPcmCtx=new AC();
+  admPcmNode=admPcmCtx.createScriptProcessor(4096,1,1);
+  admPcmNode.onaudioprocess=function(ev){
+    var out=ev.outputBuffer.getChannelData(0);
+    out.fill(0);
+    if(!admMicMon)return;
+    var ratio=(admPcmCtx.sampleRate||48000)/16000;
+    Object.keys(admPcmRings).forEach(function(p){
+      var q=admPcmRings[p];
+      if(!q||q.length===0){admPcmPrimed[p]=false;return;}
+      if(!admPcmPrimed[p]){
+        if(q.length<3200)return;
+        admPcmPrimed[p]=true;
+      }
+      var need=Math.ceil(out.length/ratio)+2;
+      if(q.length<need){admPcmPrimed[p]=false;return;}
+      for(var i=0;i<out.length;i++){
+        var pos=i/ratio,idx=Math.floor(pos),frac=pos-idx;
+        var s0=q[idx]||0,s1=q[idx+1]||s0;
+        out[i]+=(s0+(s1-s0)*frac)*admMicVol;
+      }
+      var consumed=Math.floor(out.length/ratio);
+      q.splice(0,consumed);
+      if(q.length>9600)q.splice(0,q.length-4000);
+    });
+  };
+  admPcmNode.connect(admPcmCtx.destination);
+}
+function playAdminPcm(d){
+  if(!admMicMon||!d||!d.pcm)return;
+  try{
+    initAdmPcmNode();
+    if(admPcmCtx.state==="suspended")admPcmCtx.resume().catch(function(){});
+    var bin=atob(d.pcm),len=bin.length>>1,p=d.player||"MIC1";
+    if(!admPcmRings[p])admPcmRings[p]=[];
+    var q=admPcmRings[p];
+    for(var i=0;i<len;i++){
+      var lo=bin.charCodeAt(i*2),hi=bin.charCodeAt(i*2+1);
+      var v=(hi<<8)|lo;if(v>=32768)v-=65536;
+      q.push(v/32768);
+    }
+    var isNew=!admActiveWiredMics[p];
+    admActiveWiredMics[p]=Date.now();
+    if(isNew)syncAdmMonUI();
+  }catch(e){}
+}
 var monBox=el("div","display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;background:#09090b;border:2px solid #f59e0b;border-radius:12px;padding:12px 16px;",null,sysCard);
 var bAdmMon=el("button","padding:12px 20px;border-radius:10px;border:2px solid #f59e0b;background:#292524;color:#fde047;font-weight:900;font-size:15px;cursor:pointer;","🧪 マイクテストモニター: OFF",monBox);
 var monVolWrap=el("div","display:flex;align-items:center;gap:12px;flex:1;min-width:220px;",null,monBox);
@@ -93,14 +143,14 @@ seekSl.oninput=function(){isSeeking=true;timeCurLbl.textContent=fmtSec(Number(se
 seekSl.onchange=function(){isSeeking=false;sendWS({type:"CONTROL",cmd:"SEEK",time:Number(seekSl.value)});};
 
 function syncAdmMonUI(){
-  var activeList=Object.keys(admRtcPeers).join(", ");
+  var nowT=Date.now();var wiredList=Object.keys(admActiveWiredMics).filter(function(p){return nowT-admActiveWiredMics[p]<4000;});var activeList=Object.keys(admRtcPeers).concat(wiredList).join(", ");
   bAdmMon.textContent="🧪 マイクテストモニター: "+(admMicMon?("ON ["+(activeList||"端末待機中")+"]"):"OFF");
   bAdmMon.style.borderColor=admMicMon?"#4ade80":"#f59e0b";
   bAdmMon.style.background=admMicMon?"#14532d":"#292524";
   bAdmMon.style.color=admMicMon?"#fff":"#fde047";
   Object.keys(admRtcAudios).forEach(function(p){
     var a=admRtcAudios[p];
-    if(a){a.muted=true;a.volume=0;}
+    if(a){a.muted=false;a.volume=admMicVol;if(admMicMon)a.play().catch(function(){});}
   });
 }
 monVolSl.oninput=function(){
@@ -109,10 +159,10 @@ monVolSl.oninput=function(){
 };
 bAdmMon.onclick=function(){
   admMicMon=!admMicMon;
-  if(admMicMon){syncAdmMonUI();sendWS({type:"RTC_REQ"});sendWS({type:"CONTROL",micEnabled:true,micVolume:Math.round(admMicVol*100)});}
+  if(admMicMon){syncAdmMonUI();sendWS({type:"RTC_REQ"});sendWS({type:"ADM_REQ"});sendWS({type:"MIC_TEST_MONITOR",enabled:true});sendWS({type:"CONTROL",micEnabled:true,micVolume:Math.round(admMicVol*100)});}
   else{
     Object.keys(admRtcPeers).forEach(function(p){try{admRtcPeers[p].close();}catch(e){}delete admRtcPeers[p];});
-    Object.keys(admRtcAudios).forEach(function(p){if(admRtcAudios[p])admRtcAudios[p].srcObject=null;});sendWS({type:"CONTROL",micEnabled:false});
+    Object.keys(admRtcAudios).forEach(function(p){if(admRtcAudios[p])admRtcAudios[p].srcObject=null;});admActiveWiredMics={};admPcmRings={};admPcmPrimed={};sendWS({type:"MIC_TEST_MONITOR",enabled:false});sendWS({type:"CONTROL",micEnabled:false});
     syncAdmMonUI();
   }
 };
@@ -126,7 +176,7 @@ async function handleAdminRtcOffer(player,offer){
       var ms=(ev.streams&&ev.streams.length)?ev.streams.at(0):new MediaStream(new Array(ev.track));
       var au=admRtcAudios[player];
       if(!au){au=document.createElement("audio");au.autoplay=true;au.playsInline=true;document.body.appendChild(au);admRtcAudios[player]=au;}
-      au.srcObject=ms;au.muted=true;au.volume=0;
+      au.srcObject=ms;au.muted=false;au.volume=admMicVol;
       au.play().then(function(){syncAdmMonUI();}).catch(function(){});
     };
     pc.onicecandidate=function(ev){if(ev.candidate)sendWS({type:"ADM_ICE",target:"PHONE",player:player,candidate:ev.candidate});};
