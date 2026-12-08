@@ -41,7 +41,9 @@ flowchart TD
 - **管理画面 (`<ADMIN_PATH>`（例: `/admin-panel-example`）)**
   - シークバー操作・歌詞タイミング微調整（±0.1s / ±0.5s / ±1.0s）・ボカロ解析切替・マイクモニター出力・接続端末強制ログアウト
 
-## 起動方法（Docker Compose）
+## 起動方法・詳細構築ガイド
+
+> 📖 **初めて構築する方へ**：Jellyfin の API キー発行・.env の詳細な設定項目・HTTPS 公開時の注意点は **[詳細構築・セットアップガイド (SETUP.md)](./SETUP.md)** をご覧ください。
 
 ```bash
 docker compose up -d --build
