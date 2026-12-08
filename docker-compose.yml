@@ -3,7 +3,7 @@ services:
     build: .
     container_name: karaoke-pro-server
     ports:
-      - "3000:3000"
+      - "7300:7300"
     env_file:
       - .env
     volumes:
