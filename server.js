@@ -208,7 +208,7 @@ function getLocalUrl(req) {
   const nets = os.networkInterfaces();
   for (const name of Object.keys(nets)) {
     for (const net of nets[name]) {
-      if (net.family === "IPv4" && !net.internal) return `http://${net.address}:${process.env.PORT || 3000}`;
+      if (net.family === "IPv4" && !net.internal) return `http://${net.address}:${process.env.PORT || 7300}`;
     }
   }
   return `http://${host || "localhost:3000"}`;
@@ -412,7 +412,7 @@ wss.on("connection", (ws, req) => { const sid = parseCookies(req).karaoke_auth; 
   });
 });
 
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 7300;
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`Jellyfin Karaoke Pro running on port ${PORT}`);
 });
