@@ -83,6 +83,7 @@ app.get(JOIN_PREFIX + "/:token", (req, res) => {
   res.send(renderPinForm(jid, ""));
 });
 
+app.get(JOIN_VERIFY_PATH, (req, res) => res.redirect("/"));
 app.post(JOIN_VERIFY_PATH, express.urlencoded({ extended: false }), (req, res) => {
   const { jid, pin } = req.body || {};
   const rec = pendingJoins.get(jid);
@@ -144,6 +145,7 @@ app.post(ADMIN_LOGOUT_PATH, (req, res) => {
   res.setHeader("Set-Cookie", "karaoke_admin=; Path=/; HttpOnly; Max-Age=0");
   res.json({ ok: true });
 });
+app.get(ADMIN_VERIFY_PATH, (req, res) => res.redirect(ADMIN_PATH));
 app.post(ADMIN_VERIFY_PATH, express.urlencoded({ extended: false }), (req, res) => {
   const { ajid, pin } = req.body || {};
   const rec = pendingAdminJoins.get(ajid);
