@@ -1,3 +1,4 @@
+try{if(location.pathname!=="/")history.replaceState(null,"","/");}catch(e){}
 
 (function(){
 function el(t,css,txt,p){var d=document.createElement(t);if(css)d.style.cssText=css;if(txt!=null)d.textContent=txt;if(p)p.appendChild(d);return d;}
