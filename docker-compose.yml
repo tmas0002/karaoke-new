@@ -1,0 +1,13 @@
+services:
+  karaoke-pro:
+    build: .
+    container_name: karaoke-pro-server
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env
+    volumes:
+      - E:/Music:/music:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
