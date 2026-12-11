@@ -309,16 +309,16 @@ function tickTv(){
     var actM=null,actF=null,actS=null,nxtS=null,actEmpty=null;
     for(var i=0;i<lyricsData.length;i++){var it=lyricsData.at(i);if(it.time<=lt){if(it.empty){actM=null;actF=null;actS=null;actEmpty=it;}else if(it.part===1){actM=it;actS=null;actEmpty=null;}else if(it.part===2){actF=it;actS=null;actEmpty=null;}else{actS=it;actM=null;actF=null;actEmpty=null;}}else{if(!nxtS&&!it.empty){nxtS=it;nxtT=it.time;}if(it.time>lt+0.5)break;}}
     var ne=lyricsData.filter(function(x){return !x.empty;});
-    var shortGap=actEmpty&&nxtS&&((actEmpty.endTime-actEmpty.time)<10.0);
+    var shortGap=actEmpty&&nxtS&&((actEmpty.endTime-actEmpty.time)<4.5);
     if(actM||actF){lyrCur.style.textAlign="left";lyrNxt.style.textAlign="right";drawWipe(lyrCur,actM,lt,"#ffffff","#38bdf8");drawWipe(lyrNxt,actF,lt,"#fce7f3","#fb7185");lyrSubNext.textContent="";}
     else if(actS){var idx=ne.indexOf(actS),nl=(idx>=0&&idx+1<ne.length)?ne.at(idx+1):null,shN=(nl&&(nl.time-lt)<=3)?nl:null;lyrCur.style.textAlign="left";lyrNxt.style.textAlign="right";if(idx%2===0){drawWipe(lyrCur,actS,lt,"#ffffff","#fde047");drawWipe(lyrNxt,shN,-1,"#e2e8f0","#fde047");}else{drawWipe(lyrNxt,actS,lt,"#ffffff","#fde047");drawWipe(lyrCur,shN,-1,"#e2e8f0","#fde047");}lyrSubNext.textContent="";}
     else if(shortGap){var idx=ne.indexOf(nxtS),nl=(idx>=0&&idx+1<ne.length)?ne.at(idx+1):null;lyrCur.style.textAlign="left";lyrNxt.style.textAlign="right";if(idx%2===0){drawWipe(lyrCur,nxtS,-1,"#ffffff","#fde047");drawWipe(lyrNxt,nl,-1,"#e2e8f0","#fde047");}else{drawWipe(lyrNxt,nxtS,-1,"#ffffff","#fde047");drawWipe(lyrCur,nl,-1,"#e2e8f0","#fde047");}lyrSubNext.textContent="";}
-    else{isInst=true;lyrCur.style.textAlign="left";lyrNxt.style.textAlign="right";if(nxtT!==null){var rem=nxtT-lt;lyrCur._lineRef=null;lyrCur.style.color="#38bdf8";lyrCur.textContent=((lt<lyricsData.at(0).time+1)?"♪ イントロ":"♪ 間奏")+"（残り "+Math.max(1,Math.ceil(rem))+"秒）";lyrSubNext.textContent=(rem<=3.2)?(rem<=1?"●":(rem<=2?"● ●":"● ● ●")):"";drawWipe(lyrNxt,(nxtS&&rem<=3)?nxtS:null,-1,"#ffffff","#fde047");}else{lyrCur._lineRef=null;lyrCur.textContent="♪ エンディング ♪";lyrNxt._lineRef=null;lyrNxt.textContent="";lyrSubNext.textContent="";}}
+    else{isInst=true;lyrCur.style.textAlign="left";lyrNxt.style.textAlign="right";if(nxtT!==null){var rem=nxtT-lt;lyrCur._lineRef=null;lyrCur.style.color="#38bdf8";lyrCur.textContent=((lt<lyricsData.at(0).time+1)?"♪ イントロ":"♪ 間奏")+"（残り "+Math.max(1,Math.ceil(rem))+"秒）";lyrSubNext.textContent=(rem<=3.2)?(rem<=1?"●":(rem<=2?"● ●":"● ● ●")):"";drawWipe(lyrNxt,(nxtS&&rem<=3)?nxtS:null,-1,"#ffffff","#fde047");}else{lyrCur._lineRef=null;lyrCur.textContent="♪ アウトロ";lyrNxt._lineRef=null;lyrNxt.textContent="";lyrSubNext.textContent="";}}
   }
-  var singOk=isSingableTime(t),stepIdx=Math.floor(t/preStep),rawRef=(!isInst&&singOk&&stepIdx<preGuide.length)?preGuide.at(stepIdx):null;
+  var singOk=(!isInst&&isSingableTime(t)),stepIdx=Math.floor(t/preStep),rawRef=(!isInst&&singOk&&stepIdx<preGuide.length)?preGuide.at(stepIdx):null;
   var sMidis=new Array();SLOTS.forEach(function(p){var inf=players[p];if(inf&&(now-(inf.localTs||inf.ts))<800&&inf.midi!==null)sMidis.push(inf.midi);});
   if(!isInst&&singOk&&rawRef===null&&sMidis.length>0){rawRef=(sMidis.reduce(function(a,b){return a+b;},0)/sMidis.length)-keyShift;if(stepIdx<preGuide.length)preGuide[stepIdx]=rawRef;}
-  if(rawRef!==null){var rd=Math.round(rawRef+keyShift);refNote.textContent="ガイド音程: "+NOTES.at(((rd%12)+12)%12)+(Math.floor(rd/12)-1);}else{refNote.textContent=(!singOk||isInst)?"ガイド音程: 休符（採点対象外）":"ガイド音程: 休符";}
+  if(rawRef!==null){var rd=Math.round(rawRef+keyShift);refNote.textContent="ガイド音程: "+NOTES.at(((rd%12)+12)%12)+(Math.floor(rd/12)-1);}else{refNote.textContent=(!singOk||isInst)?("ガイド音程: "+((lt<lyricsData.at(0).time)?"イントロ":(nxtT!==null?"間奏":"アウトロ"))+"（採点対象外）"):"ガイド音程: 休符";}
   var refM=(rawRef!==null)?(rawRef+keyShift):null;
   if(!audio.paused){
     var onset=(refM!==null&&(prevRef===null||Math.abs(refM-prevRef)>1.5));
