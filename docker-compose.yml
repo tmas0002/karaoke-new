@@ -12,3 +12,11 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     restart: unless-stopped
+    networks:
+      - default
+      - npm_net
+
+networks:
+  npm_net:
+    external: true
+    name: nginx_default
