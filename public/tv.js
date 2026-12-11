@@ -143,7 +143,8 @@ function parseLyrics(raw){
     var m=line.match(/^\[(\d+):(\d+(?:\.\d+)?)\](.*)$/);if(!m)return;
     var t=parseInt(m.at(1),10)*60+parseFloat(m.at(2)),body=m.at(3).trim(),part=0;
     if(/^M:/i.test(body)){part=1;body=body.slice(2).trim();}else if(/^F:/i.test(body)){part=2;body=body.slice(2).trim();}
-    if(!body){parsed.push({time:t,endTime:t,text:"",empty:true,part:0,order:order});return;}
+    var cleanTxt=body.replace(/<\d+:\d+(?:[.:]\d+)?>/g,"").trim();
+    if(!cleanTxt){parsed.push({time:t,endTime:t,text:"",empty:true,part:0,order:order});return;}
     var words=new Array(),re=/<(\d+):(\d+(?:[.:]\d+)?)>([^<]*)/g,wm,hasTag=false;
     var firstIdx=body.search(/<\d+:\d+(?:[.:]\d+)?>/);
     if(firstIdx>0){words.push({time:t,text:body.slice(0,firstIdx)});}
@@ -159,13 +160,18 @@ function parseLyrics(raw){
     var cur=merged.at(i),nxt=(i+1<merged.length)?merged.at(i+1):null;
     withGaps.push(cur);
     if(!cur.empty){
-      var lastW=(cur.words&&cur.words.length)?cur.words.at(cur.words.length-1).time:cur.time;
-      var estDur=Math.max(2.5,Math.min(8.0,(cur.text||"").length*0.26));
-      var singEnd=(cur.words&&cur.words.length)?(lastW+1.2):(cur.time+estDur);
+      var hasW=(cur.words&&cur.words.length>0);
+      var lastW=hasW?cur.words.at(cur.words.length-1).time:cur.time;
+      var estDur=Math.max(3.5,Math.min(9.0,(cur.text||"").length*0.35));
+      var singEnd=hasW?(lastW+1.5):(nxt?nxt.time:(cur.time+estDur));
       if(nxt&&singEnd>nxt.time)singEnd=nxt.time;
       cur.endTime=singEnd;
-      if(nxt&&!nxt.empty&&(nxt.time-singEnd)>=4.5){
+      if(hasW&&nxt&&!nxt.empty&&(nxt.time-singEnd)>=4.5){
         withGaps.push({time:singEnd,endTime:nxt.time,text:"",empty:true,part:0,order:cur.order+0.5});
+      }else if(!hasW&&nxt&&!nxt.empty&&(nxt.time-cur.time)>=10.0){
+        var lrcEnd=Math.min(nxt.time,cur.time+estDur);
+        cur.endTime=lrcEnd;
+        if((nxt.time-lrcEnd)>=4.5)withGaps.push({time:lrcEnd,endTime:nxt.time,text:"",empty:true,part:0,order:cur.order+0.5});
       }else if(!nxt){
         withGaps.push({time:singEnd,endTime:99999,text:"",empty:true,part:0,order:cur.order+0.5});
       }
@@ -234,7 +240,7 @@ async function startSong(song){
   tvRawId=song.id;tvAppliedKey=keyShift;window.tvBaseOffset=0;tvBaseOffset=0;var streamUrl="/api/stream/"+song.id+(keyShift!==0?("?key="+keyShift):"");
   setupAudio();audio.src=streamUrl;audio.load();
   
-  if(tcLyrInfo)tcLyrInfo.textContent="⏳ 歌詞フォーマットを確認中...";var lyrP=fetch("/api/lyrics/"+song.id).then(function(r){return r.json();}).then(function(d){lyricsData=parseLyrics(d.raw);var isElrc=lyricsData.some(function(x){return !x.empty&&x.words&&x.words.length>0;});var hasLyr=lyricsData.some(function(x){return !x.empty;});if(tcLyrInfo)tcLyrInfo.textContent=isElrc?"🎤 歌詞表示：1文字ずつ色が変わります（カラオケ店と同じワイプ表示）":(hasLyr?"📄 歌詞表示：1行ずつ色が変わります（歌う行ごとに歌詞を表示）":"🎵 歌詞表示：歌詞データなし（メロディガイド採点モード）");}).catch(function(){lyricsData=new Array();if(tcLyrInfo)tcLyrInfo.textContent="🎵 歌詞表示：歌詞データなし（メロディガイド採点モード）";});
+  if(tcLyrInfo)tcLyrInfo.textContent="⏳ 歌詞フォーマットを確認中...";var lyrPref=encodeURIComponent(song.lyricFormat||"auto");var lyrP=fetch("/api/lyrics/"+song.id+"?prefer="+lyrPref).then(function(r){return r.json();}).then(function(d){lyricsData=parseLyrics(d.raw);var isElrc=lyricsData.some(function(x){return !x.empty&&x.words&&x.words.length>0;});var hasLyr=lyricsData.some(function(x){return !x.empty;});if(tcLyrInfo)tcLyrInfo.textContent=isElrc?"🎤 歌詞表示：1文字ずつ色が変わります（カラオケ店と同じワイプ表示）":(hasLyr?"📄 歌詞表示：1行ずつ色が変わります（歌う行ごとに歌詞を表示）":"🎵 歌詞表示：歌詞データなし（メロディガイド採点モード）");}).catch(function(){lyricsData=new Array();if(tcLyrInfo)tcLyrInfo.textContent="🎵 歌詞表示：歌詞データなし（メロディガイド採点モード）";});
   var minP=new Promise(function(r){setTimeout(r,1100);});
   await Promise.all(new Array(lyrP,Promise.race([preAnalyzeSong(streamUrl,song.title,song.artist),new Promise(function(r){setTimeout(r,3500);})]),minP));window.isPreAnalyzing=false;
   if(currentSongId!==(song.uid||song.id))return;
