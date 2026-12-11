@@ -262,10 +262,14 @@ app.get("/api/lyrics/:id", async (req, res) => {
       if (item && item.Path) {
         const posixPath = item.Path.replace(/^[A-Za-z]:[\\\/]Music/i, "/music").replace(/\\/g, "/");
         const baseNoExt = posixPath.replace(/\.[^.\/]+$/, "");
-        for (const ext of [".elrc", ".ELRC", ".lrc", ".LRC"]) {
+        const prefer = String(req.query.prefer || "auto").toLowerCase();
+        const hasElrc = [".elrc", ".ELRC"].some(e => fs.existsSync(baseNoExt + e));
+        const hasLrc = [".lrc", ".LRC"].some(e => fs.existsSync(baseNoExt + e));
+        const exts = prefer === "lrc" ? [".lrc", ".LRC", ".elrc", ".ELRC"] : [".elrc", ".ELRC", ".lrc", ".LRC"];
+        for (const ext of exts) {
           if (fs.existsSync(baseNoExt + ext)) {
             const raw = fs.readFileSync(baseNoExt + ext, "utf8").replace(/^\uFEFF/, "");
-            return res.json({ raw, source: ext });
+            return res.json({ raw, source: ext, hasElrc, hasLrc });
           }
         }
       }
@@ -352,7 +356,7 @@ function playNext() {
 }
 
 app.post("/api/queue", (req, res) => {
-  const { song, priority, reservedBy, scoring, keyMode, keyShift, synthVocal, guideVisible } = req.body || {};
+  const { song, priority, reservedBy, scoring, keyMode, keyShift, synthVocal, guideVisible, lyricFormat } = req.body || {};
   if (!song || !song.id) return res.status(400).json({ error: "Invalid song" });
   const item = {
     uid: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
@@ -363,7 +367,7 @@ app.post("/api/queue", (req, res) => {
     scoring: (typeof scoring === "boolean") ? scoring : ((typeof song.scoring === "boolean") ? song.scoring : true),
     keyMode: keyMode || song.keyMode || "manual", keyShift: (typeof keyShift === "number") ? keyShift : ((typeof song.keyShift === "number") ? song.keyShift : 0),
     synthVocal: (typeof synthVocal === "boolean") ? synthVocal : ((typeof song.synthVocal === "boolean") ? song.synthVocal : false),
-    guideVisible: (typeof guideVisible === "boolean") ? guideVisible : ((typeof song.guideVisible === "boolean") ? song.guideVisible : true)
+    guideVisible: (typeof guideVisible === "boolean") ? guideVisible : ((typeof song.guideVisible === "boolean") ? song.guideVisible : true), lyricFormat: lyricFormat || song.lyricFormat || "auto"
   };
   if (!state.currentSong) {
     state.currentSong = item;
