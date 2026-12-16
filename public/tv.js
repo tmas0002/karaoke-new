@@ -320,8 +320,8 @@ function connectWS(){
 }
 connectWS();
 setInterval(function(){if(ws&&ws.readyState===1&&!audio.paused)sendWS({type:"TIME_UPDATE",current:audio.currentTime,duration:audio.duration||0});},500);
-function signedDiff(r,u){var d=(u-r)%12;if(d>6)d-=12;if(d<-6)d+=12;return d;}function bestRef(ix,u){var b=null,bd=99;for(var o=-4;o<=4;o++){var k=ix+o;if(k>=0&&k<preCands.length&&isSingableTime(k*preStep)){var cl=preCands.at(k);if(cl){for(var ci=0;ci<cl.length;ci++){var r=cl.at(ci)+keyShift,df=signedDiff(r,u),ad=Math.abs(df)+Math.abs(o)*0.08+ci*0.05;if(ad<bd){bd=ad;b=u-df;}}}}}var maxBd=isVocalTrack?2.8:3.5;return(b!==null&&bd<=maxBd)?b:null;}
-function calcScore(st){if(st.frames<6)return null;var offMul=isVocalTrack?1.0:1.12,offAdd=isVocalTrack?0.0:0.06;var pR=Math.min(1,(st.pitchSum/st.frames)*1.06*offMul+0.04+offAdd),sR=Math.min(1,(st.stable/st.frames)*1.10*(isVocalTrack?1.0:1.08)+0.12+(isVocalTrack?0:0.05)),eP=8.2;if(st.rmsList.length>10){var sp=Math.min(1,(Math.max.apply(null,st.rmsList)-Math.min.apply(null,st.rmsList))/0.08);eP=7.4+sp*2.6;}var rP=6.4+(st.rhyTot>0?Math.min(1,(st.rhyHit/st.rhyTot)*1.25):0.95)*1.6,tP=Math.min(5,(st.vib*1.4+st.sha*1.0+(st.kob||0)*1.3+(st.fall||0)*1.2)*0.48+1.8+(isVocalTrack?0:0.6));var rawTot=pR*65+sR*12+eP+rP+tP+(isVocalTrack?0:2.5);return{total:Math.min(100,rawTot),pPct:Math.round(pR*100),sPct:Math.round(sR*100),ePct:Math.round(eP*10),rPct:Math.round((rP/8)*100),vib:st.vib,sha:st.sha};}
+function signedDiff(r,u){var d=(u-r)%12;if(d>6)d-=12;if(d<-6)d+=12;return d;}function bestRef(ix,u){var b=null,bd=99;for(var o=-4;o<=4;o++){var k=ix+o;if(k>=0&&k<preCands.length&&isSingableTime(k*preStep)){var cl=preCands.at(k);if(cl){for(var ci=0;ci<cl.length;ci++){var r=cl.at(ci)+keyShift,df=signedDiff(r,u),ad=Math.abs(df)+Math.abs(o)*0.08+ci*0.05;if(ad<bd){bd=ad;b=u-df;}}}}}var maxBd=isVocalTrack?2.8:3.0;return(b!==null&&bd<=maxBd)?b:null;}
+function calcScore(st){if(st.frames<6)return null;var offMul=isVocalTrack?1.0:1.04,offAdd=isVocalTrack?0.0:0.02;var pR=Math.min(1,(st.pitchSum/st.frames)*1.02*offMul+0.02+offAdd),sR=Math.min(1,(st.stable/st.frames)*1.05*(isVocalTrack?1.0:1.03)+0.10+(isVocalTrack?0:0.02)),eP=8.0;if(st.rmsList.length>10){var sp=Math.min(1,(Math.max.apply(null,st.rmsList)-Math.min.apply(null,st.rmsList))/0.09);eP=7.2+sp*2.8;}var rP=6.2+(st.rhyTot>0?Math.min(1,(st.rhyHit/st.rhyTot)*1.20):0.90)*1.8,tP=Math.min(5,(st.vib*1.4+st.sha*1.0+(st.kob||0)*1.3+(st.fall||0)*1.2)*0.45+1.6+(isVocalTrack?0:0.2));var rawTot=pR*65+sR*12+eP+rP+tP+(isVocalTrack?0:0.8);return{total:Math.min(100,rawTot),pPct:Math.round(pR*100),sPct:Math.round(sR*100),ePct:Math.round(eP*10),rPct:Math.round((rP/8)*100),vib:st.vib,sha:st.sha};}
 var prevRef=null;
 function tickTv(){
   var now=Date.now();
@@ -354,7 +354,7 @@ function tickTv(){
           var br2=bestRef(stepIdx,inf.midi);var er=(br2!==null)?br2:((refM!==null)?refM:inf.midi);
           st.frames++;if(inf.rms)st.rmsList.push(inf.rms);
           var df=signedDiff(er,inf.midi),ad=Math.abs(df);
-          var maxAd=isVocalTrack?2.4:3.1;if(ad<=maxAd)st.pitchSum+=Math.max(0.25,1-(ad/maxAd)*0.75);
+          var maxAd=isVocalTrack?2.4:2.6;if(ad<=maxAd)st.pitchSum+=Math.max(0.15,1-(ad/maxAd)*0.85);
           if(st.diffs.length>0&&Math.abs(df-st.diffs.at(st.diffs.length-1))<0.22&&ad<1.1)st.stable++;
           if(onset)st.rhyHit++;
           if(st.vibCd>0)st.vibCd--;if(st.kobCd>0)st.kobCd--;if(st.fallCd>0)st.fallCd--;
@@ -365,7 +365,7 @@ function tickTv(){
           if(dLen>=3&&st.fallCd===0){var f2=st.diffs.at(dLen-2),f1=st.diffs.at(dLen-1);if(Math.abs(f2)<0.6&&f1<-0.55&&df<-1.1&&df>=-3.8&&(f1-df)>=0.45){st.fall++;st.fallCd=16;techMarks.push({ix:stepIdx,m:inf.midi,t:"↘フォール",bg:"#10b981"});}}
           st.diffs.push(df);if(st.diffs.length>14)st.diffs.shift();
           if(st.diffs.length>=9&&st.vibCd===0&&ad<1.5){var sc=0,mn=99,mx=-99;for(var k=1;k<st.diffs.length;k++){var v0=st.diffs.at(k-1),v1=st.diffs.at(k);if(v1<mn)mn=v1;if(v1>mx)mx=v1;if(k>=2&&(v0-st.diffs.at(k-2))*(v1-v0)<0)sc++;}var amp=mx-mn;if(sc>=4&&amp>=0.24&&amp<=1.7){st.vib++;st.vibCd=20;techMarks.push({ix:stepIdx,m:inf.midi,t:"〜ビブラート",bg:"#0284c7"});}}
-          var isHit=(ad<=(isVocalTrack?1.15:1.55));
+          var isHit=(ad<=(isVocalTrack?1.15:1.25));
           if(isHit){secEval.hits++;if(Math.random()<0.7)sparkles.push({x:0,y:inf.midi,vx:-1.2-Math.random()*2.2,vy:(Math.random()-0.5)*2.4,life:1.0,col:COLORS[p],sz:2.5+Math.random()*2.5});}
           secEval.tot++;
           var sFrom=(typeof st.lastStep==="number"&&st.lastStep>=0&&(stepIdx-st.lastStep)<=12)?(st.lastStep+1):stepIdx;
