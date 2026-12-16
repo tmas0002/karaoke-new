@@ -366,7 +366,7 @@ app.post("/api/queue", (req, res) => {
     reservedBy: reservedBy || "1P",
     scoring: (typeof scoring === "boolean") ? scoring : ((typeof song.scoring === "boolean") ? song.scoring : true),
     keyMode: keyMode || song.keyMode || "manual", keyShift: (typeof keyShift === "number") ? keyShift : ((typeof song.keyShift === "number") ? song.keyShift : 0),
-    synthVocal: (typeof synthVocal === "boolean") ? synthVocal : ((typeof song.synthVocal === "boolean") ? song.synthVocal : false),
+    synthVocal: (synthVocal !== undefined) ? synthVocal : ((song.synthVocal !== undefined) ? song.synthVocal : "auto"),
     guideVisible: (typeof guideVisible === "boolean") ? guideVisible : ((typeof song.guideVisible === "boolean") ? song.guideVisible : true), lyricFormat: lyricFormat || song.lyricFormat || "auto"
   };
   if (!state.currentSong) {
