@@ -437,5 +437,37 @@ function showResult(){
   if(window.renderDeluxeResult)window.renderDeluxeResult(res);
   sendWS({type:"UI_SYNC",action:"RESULT_OPEN"});
 }
-audio.addEventListener("ended",showResult);audio.addEventListener("play",function(){ensureTvActx();});
+async function startFinalScoringSequence(){
+  if(!scoringEnabled){fetch("/api/next",{method:"POST"});return;}
+  if(document.getElementById("kCalcOv"))return;
+  var ov=document.createElement("div");ov.id="kCalcOv";
+  ov.style.cssText="position:fixed;inset:0;background:radial-gradient(circle at center,rgba(15,23,42,0.95) 0%,rgba(9,9,11,0.98) 85%);display:flex;align-items:center;justify-content:center;z-index:9998;padding:16px;";
+  var box=document.createElement("div");
+  box.style.cssText="background:linear-gradient(180deg,#1e1b4b,#09090b);border:3px solid #38bdf8;border-radius:22px;padding:26px 34px;width:92vw;max-width:620px;box-shadow:0 0 40px rgba(56,189,248,0.45);text-align:center;";
+  ov.appendChild(box);
+  var badge=document.createElement("div");badge.style.cssText="display:inline-block;background:linear-gradient(90deg,#0284c7,#38bdf8);color:#fff;font-weight:900;font-size:13px;padding:4px 16px;border-radius:999px;letter-spacing:1.5px;margin-bottom:10px;";badge.textContent="AI SCORING ENGINE";box.appendChild(badge);
+  var ttl=document.createElement("div");ttl.style.cssText="font-size:26px;font-weight:900;color:#fde047;letter-spacing:1.5px;margin-bottom:16px;text-shadow:0 0 12px rgba(253,224,71,0.5);";ttl.textContent="★ 精密採点AI 最終集計中... ★";box.appendChild(ttl);
+  var pWrap=document.createElement("div");pWrap.style.cssText="width:100%;height:14px;background:#0f172a;border:1.5px solid #38bdf8;border-radius:999px;overflow:hidden;margin-bottom:16px;";box.appendChild(pWrap);
+  var pBar=document.createElement("div");pBar.style.cssText="width:0%;height:100%;background:linear-gradient(90deg,#38bdf8,#fde047,#f59e0b);transition:width 0.12s linear;";pWrap.appendChild(pBar);
+  var steps=["🎯 音程正確率・メロディライン最終照合中...","📊 抑揚・ダイナミクス・リズム安定度解析中...","✨ ビブラート・しゃくり・こぶし・フォール加点算出中...","🏆 AI感性評価・総合スコア確定！"];
+  var stepEls=steps.map(function(st){var r=document.createElement("div");r.style.cssText="font-size:14px;font-weight:bold;color:#64748b;text-align:left;padding:5px 10px;border-radius:8px;margin-bottom:4px;background:rgba(15,23,42,0.6);transition:all 0.2s;";r.textContent="⏳ "+st;box.appendChild(r);return r;});
+  document.body.appendChild(ov);
+  try{ensureTvActx();if(tvActx){var now=tvActx.currentTime;[523.25,659.25,783.99,1046.5].forEach(function(fq,idx){var o=tvActx.createOscillator(),g=tvActx.createGain();o.type="sine";o.frequency.setValueAtTime(fq,now+idx*0.52);g.gain.setValueAtTime(0.001,now+idx*0.52);g.gain.linearRampToValueAtTime(0.08,now+idx*0.52+0.03);g.gain.exponentialRampToValueAtTime(0.001,now+idx*0.52+0.25);o.connect(g);g.connect(tvActx.destination);o.start(now+idx*0.52);o.stop(now+idx*0.52+0.27);});}}catch(e){}
+  var totalMs=2300,t0=Date.now();
+  while(true){
+    var elp=Date.now()-t0,pct=Math.min(100,(elp/totalMs)*100);
+    pBar.style.width=pct.toFixed(1)+"%";
+    var activeIdx=Math.min(steps.length-1,Math.floor((pct/100)*steps.length));
+    for(var i=0;i<steps.length;i++){
+      if(i<activeIdx||pct>=99){stepEls[i].style.color="#4ade80";stepEls[i].style.background="rgba(20,83,45,0.45)";stepEls[i].textContent="✅ "+steps[i].replace("中...","完了！");}
+      else if(i===activeIdx){stepEls[i].style.color="#38bdf8";stepEls[i].style.background="rgba(3,105,161,0.35)";stepEls[i].textContent="⚡ "+steps[i];}
+    }
+    if(elp>=totalMs)break;
+    await new Promise(function(r){setTimeout(r,50);});
+  }
+  await new Promise(function(r){setTimeout(r,250);});
+  ov.remove();
+  showResult();
+}
+audio.addEventListener("ended",startFinalScoringSequence);audio.addEventListener("play",function(){ensureTvActx();});
 })();
