@@ -106,3 +106,6 @@ docker compose up -d --build
 [00:42.10]響くメロディ
 [00:48.00]
 ```
+
+## 更新履歴
+詳細なアップデート内容は [CHANGELOG.md](./CHANGELOG.md) を参照してください。
