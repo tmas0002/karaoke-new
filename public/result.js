@@ -77,7 +77,7 @@ window.renderDeluxeResult=function(res){
     });
 
     var tc=document.createElement("div");tc.style.cssText="display:flex;flex-wrap:wrap;gap:10px;background:#09090b;padding:6px 10px;border-radius:8px;font-size:12px;font-weight:bold;";left.appendChild(tc);
-    new Array({t:"〜 ビブラート: "+r.d.vib+"回",c:"#38bdf8"},{t:"↗ しゃくり: "+r.d.sha+"回",c:"#4ade80"},{t:"🎶 こぶし: "+r.d.kob+"回",c:"#facc15"},{t:"↘ フォール: "+(r.d.fall||0)+"回",c:"#fb7185"}).forEach(function(x){
+    var bVal=(typeof r.d.bonus==="number")?r.d.bonus:0,baseVal=(typeof r.d.baseTotal==="number")?r.d.baseTotal:Math.max(0,r.sc-bVal);new Array({t:"〜 ビブラート: "+r.d.vib+"回",c:"#38bdf8"},{t:"↗ しゃくり: "+r.d.sha+"回",c:"#4ade80"},{t:"🎶 こぶし: "+r.d.kob+"回",c:"#facc15"},{t:"↘ フォール: "+(r.d.fall||0)+"回",c:"#fb7185"},{t:"✨ 技法加点: +"+bVal.toFixed(2)+"点（素点 "+baseVal.toFixed(3)+"点）",c:"#fde047"}).forEach(function(x){
       var sp=document.createElement("span");sp.style.color=x.c;sp.textContent=x.t;tc.appendChild(sp);
     });
 
