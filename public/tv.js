@@ -321,7 +321,7 @@ function connectWS(){
 connectWS();
 setInterval(function(){if(ws&&ws.readyState===1&&!audio.paused)sendWS({type:"TIME_UPDATE",current:audio.currentTime,duration:audio.duration||0});},500);
 function signedDiff(r,u){var d=(u-r)%12;if(d>6)d-=12;if(d<-6)d+=12;return d;}function bestRef(ix,u){var b=null,bd=99;for(var o=-4;o<=4;o++){var k=ix+o;if(k>=0&&k<preCands.length&&isSingableTime(k*preStep)){var cl=preCands.at(k);if(cl){for(var ci=0;ci<cl.length;ci++){var r=cl.at(ci)+keyShift,df=signedDiff(r,u),ad=Math.abs(df)+Math.abs(o)*0.08+ci*0.05;if(ad<bd){bd=ad;b=u-df;}}}}}var maxBd=isVocalTrack?2.8:3.0;return(b!==null&&bd<=maxBd)?b:null;}
-function calcTechBonus(v,s,k,f){var b=Math.min(3.0,(v||0)*0.35)+Math.min(2.0,(s||0)*0.18)+Math.min(0.9,(k||0)*0.30)+Math.min(0.9,(f||0)*0.30);return Math.min(6.0,Math.round(b*1000)/1000);}function calcScore(st){if(st.frames<6)return null;var offMul=isVocalTrack?1.0:1.04,offAdd=isVocalTrack?0.0:0.02;var pR=Math.min(1,(st.pitchSum/st.frames)*1.02*offMul+0.02+offAdd),sR=Math.min(1,(st.stable/st.frames)*1.05*(isVocalTrack?1.0:1.03)+0.10+(isVocalTrack?0:0.02)),eP=8.0;if(st.rmsList.length>10){var sp=Math.min(1,(Math.max.apply(null,st.rmsList)-Math.min.apply(null,st.rmsList))/0.09);eP=7.2+sp*2.8;}var rP=6.2+(st.rhyTot>0?Math.min(1,(st.rhyHit/st.rhyTot)*1.20):0.90)*1.8,tP=Math.min(5,(st.vib*1.4+st.sha*1.0+(st.kob||0)*1.3+(st.fall||0)*1.2)*0.45+1.6+(isVocalTrack?0:0.2));var baseTot=Math.min(100,pR*65+sR*12+eP+rP+tP+(isVocalTrack?0:0.8));var bonus=calcTechBonus(st.vib,st.sha,st.kob,st.fall);return{total:Math.min(100,baseTot+bonus),baseTotal:baseTot,bonus:bonus,pPct:Math.round(pR*100),sPct:Math.round(sR*100),ePct:Math.round(eP*10),rPct:Math.round((rP/8)*100),vib:st.vib,sha:st.sha};}
+function calcTechBonus(v,s,k,f){var b=Math.min(3.0,(v||0)*0.35)+Math.min(2.0,(s||0)*0.18)+Math.min(0.9,(k||0)*0.30)+Math.min(0.9,(f||0)*0.30);return Math.min(6.0,Math.round(b*1000)/1000);}function calcScore(st){if(st.frames<6)return null;var offMul=isVocalTrack?1.0:1.04,offAdd=isVocalTrack?0.0:0.02;var pR=Math.min(1,(st.pitchSum/st.frames)*1.02*offMul+0.02+offAdd),sR=Math.min(1,(st.stable/st.frames)*1.05*(isVocalTrack?1.0:1.03)+0.10+(isVocalTrack?0:0.02)),eP=8.0;if(st.rmsList.length>10){var sp=Math.min(1,(Math.max.apply(null,st.rmsList)-Math.min.apply(null,st.rmsList))/0.09);eP=7.2+sp*2.8;}var rP=6.2+(st.rhyTot>0?Math.min(1,(st.rhyHit/st.rhyTot)*1.20):0.90)*1.8,tP=Math.min(5,(st.vib*1.4+st.sha*1.0+(st.kob||0)*1.3+(st.fall||0)*1.2)*0.45+1.6+(isVocalTrack?0:0.2));var aud=st._finalAudit||{pAdd:0,sAdd:0,eAdd:0,totAdd:0};pR=Math.min(1,pR+aud.pAdd);sR=Math.min(1,sR+aud.sAdd);eP=Math.min(10,eP+aud.eAdd);var baseTot=Math.min(100,pR*65+sR*12+eP+rP+tP+(isVocalTrack?0:0.8)+aud.totAdd);var bonus=calcTechBonus(st.vib,st.sha,st.kob,st.fall);return{total:Math.min(100,baseTot+bonus),baseTotal:baseTot,bonus:bonus,pPct:Math.round(pR*100),sPct:Math.round(sR*100),ePct:Math.round(eP*10),rPct:Math.round((rP/8)*100),vib:st.vib,sha:st.sha};}
 var prevRef=null;
 function tickTv(){
   var now=Date.now();
@@ -449,23 +449,127 @@ async function startFinalScoringSequence(){
   var ttl=document.createElement("div");ttl.style.cssText="font-size:26px;font-weight:900;color:#fde047;letter-spacing:1.5px;margin-bottom:16px;text-shadow:0 0 12px rgba(253,224,71,0.5);";ttl.textContent="★ 精密採点AI 最終集計中... ★";box.appendChild(ttl);
   var pWrap=document.createElement("div");pWrap.style.cssText="width:100%;height:14px;background:#0f172a;border:1.5px solid #38bdf8;border-radius:999px;overflow:hidden;margin-bottom:16px;";box.appendChild(pWrap);
   var pBar=document.createElement("div");pBar.style.cssText="width:0%;height:100%;background:linear-gradient(90deg,#38bdf8,#fde047,#f59e0b);transition:width 0.12s linear;";pWrap.appendChild(pBar);
-  var steps=["🎯 音程正確率・メロディライン最終照合中...","📊 抑揚・ダイナミクス・リズム安定度解析中...","✨ ビブラート・しゃくり・こぶし・フォール加点算出中...","🏆 AI感性評価・総合スコア確定！"];
+  var steps=["🎼 曲メロディ解析の事後修復＆全フレーム再採点中...","📊 10区間抑揚ダイナミクス＆安定度解析中...","✨ ビブラート・しゃくり・こぶし・フォール加点算出中...","🏆 AI感性評価・総合スコア確定！"];
   var stepEls=steps.map(function(st){var r=document.createElement("div");r.style.cssText="font-size:14px;font-weight:bold;color:#64748b;text-align:left;padding:5px 10px;border-radius:8px;margin-bottom:4px;background:rgba(15,23,42,0.6);transition:all 0.2s;";r.textContent="⏳ "+st;box.appendChild(r);return r;});
   document.body.appendChild(ov);
   try{ensureTvActx();if(tvActx){var now=tvActx.currentTime;[523.25,659.25,783.99,1046.5].forEach(function(fq,idx){var o=tvActx.createOscillator(),g=tvActx.createGain();o.type="sine";o.frequency.setValueAtTime(fq,now+idx*0.52);g.gain.setValueAtTime(0.001,now+idx*0.52);g.gain.linearRampToValueAtTime(0.08,now+idx*0.52+0.03);g.gain.exponentialRampToValueAtTime(0.001,now+idx*0.52+0.25);o.connect(g);g.connect(tvActx.destination);o.start(now+idx*0.52);o.stop(now+idx*0.52+0.27);});}}catch(e){}
-  var totalMs=2300,t0=Date.now();
+  var auditDone=[false,false,false,false],auditSummary=["","","",""];
+  function runAuditStep(idx){
+    if(auditDone[idx])return;
+    auditDone[idx]=true;
+    var activeSlots=SLOTS.filter(function(p){return stats[p]&&stats[p].joined;});
+    if(idx===0){
+      var guideFixed=0,bwdNext=null;
+      for(var gi=preGuide.length-1;gi>=0;gi--){
+        if(!isSingableTime(gi*preStep)){bwdNext=null;continue;}
+        var cl=preCands[gi],curG=preGuide[gi];
+        if(cl&&cl.length>1&&bwdNext!==null){
+          var prvG=(gi>0&&preGuide[gi-1]!==null)?preGuide[gi-1]:bwdNext,anchor=(prvG+bwdNext)*0.5;
+          var bestIdx=0,bestCost=Math.abs(curG-anchor);
+          for(var ci=1;ci<cl.length;ci++){
+            var rangePen=(cl[ci]<52||cl[ci]>88)?3.0:0;
+            var cost=Math.abs(cl[ci]-anchor)+ci*0.45+rangePen;
+            if(cost+1.8<bestCost){bestCost=cost;bestIdx=ci;}
+          }
+          if(bestIdx>0){var chosen=cl[bestIdx];cl.splice(bestIdx,1);cl.unshift(chosen);preGuide[gi]=chosen;curG=chosen;guideFixed++;}
+        }
+        if(curG!==null)bwdNext=curG;
+      }
+      for(var gi=0;gi<preGuide.length;gi++){
+        if(!isSingableTime(gi*preStep))continue;
+        var cl=preCands[gi];if(!cl||cl.length<2)continue;
+        var uMidis=[];
+        activeSlots.forEach(function(p){var uCell=userTrack[p]&&userTrack[p][gi];if(uCell&&typeof uCell.m==="number")uMidis.push(uCell.m);});
+        if(!uMidis.length)continue;
+        var uAvg=uMidis.reduce(function(a,b){return a+b;},0)/uMidis.length;
+        if(Math.abs(signedDiff(preGuide[gi]+keyShift,uAvg))>2.2){
+          var matchIdx=-1,matchDiff=99;
+          for(var ci=1;ci<cl.length;ci++){var dAlt=Math.abs(signedDiff(cl[ci]+keyShift,uAvg));if(dAlt<=1.35&&dAlt<matchDiff){matchDiff=dAlt;matchIdx=ci;}}
+          if(matchIdx>0){var picked=cl[matchIdx];cl.splice(matchIdx,1);cl.unshift(picked);preGuide[gi]=picked;guideFixed++;}
+        }
+      }
+      for(var gi=2;gi<preGuide.length-2;gi++){
+        var gCur=preGuide[gi];if(!isSingableTime(gi*preStep))continue;
+        var win=[];for(var wo=-3;wo<=3;wo++){if(wo!==0&&preGuide[gi+wo]!==null&&isSingableTime((gi+wo)*preStep))win.push(preGuide[gi+wo]);}
+        if(win.length>=3){
+          win.sort(function(a,b){return a-b;});var med=win[Math.floor(win.length/2)];
+          if(gCur===null&&preGuide[gi-1]!==null&&preGuide[gi+1]!==null&&Math.abs(preGuide[gi-1]-preGuide[gi+1])<=3.0){preGuide[gi]=med;preCands[gi]=[med];guideFixed++;}
+          else if(gCur!==null&&Math.abs(gCur-med)>5.0){preGuide[gi]=med;if(preCands[gi]&&preCands[gi].indexOf(med)<0)preCands[gi].unshift(med);guideFixed++;}
+        }
+      }
+      var totalRescued=0,totalChecked=0;
+      activeSlots.forEach(function(p){
+        var st=stats[p],tr=userTrack[p]||{};
+        if(!st._finalAudit)st._finalAudit={pAdd:0,sAdd:0,eAdd:0,totAdd:0,rescued:0,maxRun:0,dynPct:0};
+        var keys=Object.keys(tr).map(Number).sort(function(a,b){return a-b;});
+        totalChecked+=keys.length;
+        var rescued=0,rePitchSum=0,reStable=0,prevDf=null,maxAd=isVocalTrack?2.4:2.6,hitLim=isVocalTrack?1.15:1.25;
+        for(var ki=0;ki<keys.length;ki++){
+          var k=keys[ki],cur=tr[k];if(!cur)continue;
+          var refC=bestRef(k,cur.m);if(refC===null&&k<preGuide.length&&preGuide[k]!==null)refC=preGuide[k]+keyShift;
+          var df=(refC!==null)?signedDiff(refC,cur.m):0,ad=Math.abs(df);
+          if(refC!==null){if(ad<=maxAd)rePitchSum+=Math.max(0.15,1-(ad/maxAd)*0.85);if(prevDf!==null&&Math.abs(df-prevDf)<0.24&&ad<1.15)reStable++;prevDf=df;}
+          else{rePitchSum+=0.65;prevDf=null;}
+          var newHit=(refC!==null)?(ad<=hitLim):cur.hit;
+          if(!cur.hit&&newHit)rescued++;
+          cur.hit=newHit;
+        }
+        for(var ki=1;ki<keys.length-1;ki++){
+          var k=keys[ki],cur=tr[k];
+          if(cur&&!cur.hit){
+            var prevHit=false,nextHit=false;
+            for(var back=1;back<=3;back++){if(ki-back>=0&&(k-keys[ki-back])<=4&&tr[keys[ki-back]]&&tr[keys[ki-back]].hit){prevHit=true;break;}}
+            for(var fwd=1;fwd<=3;fwd++){if(ki+fwd<keys.length&&(keys[ki+fwd]-k)<=4&&tr[keys[ki+fwd]]&&tr[keys[ki+fwd]].hit){nextHit=true;break;}}
+            if(prevHit&&nextHit){cur.hit=true;rescued++;rePitchSum+=0.75;}
+          }
+        }
+        var run=0,maxRun=0;for(var ki=0;ki<keys.length;ki++){if(tr[keys[ki]]&&tr[keys[ki]].hit){run++;if(run>maxRun)maxRun=run;}else{run=0;}}
+        if(keys.length>=8&&st.frames>0){st.pitchSum=(rePitchSum/keys.length)*st.frames;st.stable=(reStable/keys.length)*st.frames;}
+        st._finalAudit.rescued=rescued;st._finalAudit.maxRun=maxRun;
+        st._finalAudit.pAdd=Math.min(0.03,(rescued/Math.max(30,keys.length))*0.30);
+        totalRescued+=rescued;
+      });
+      auditSummary[0]=totalChecked>0?("（曲音程"+guideFixed+"箇所修復・"+totalRescued+"フレーム再採点反映）"):"（曲解析・全フレーム再照合完了）";
+    }else if(idx===1){
+      var avgDyn=0;
+      activeSlots.forEach(function(p){
+        var st=stats[p];if(!st._finalAudit)st._finalAudit={pAdd:0,sAdd:0,eAdd:0,totAdd:0,rescued:0,maxRun:0,dynPct:0};
+        var rawRms=st.rmsList||[],dyn=0;
+        if(rawRms.length>=15){
+          var sorted=rawRms.slice().sort(function(a,b){return a-b;});
+          var p10=sorted[Math.floor(sorted.length*0.10)],p90=sorted[Math.floor(sorted.length*0.90)];
+          var spreadDyn=Math.min(1,(p90-p10)/0.075),blkCnt=10,blkSize=Math.floor(rawRms.length/blkCnt),bMin=99,bMax=0;
+          for(var b=0;b<blkCnt;b++){var sum=0;for(var j=b*blkSize;j<(b+1)*blkSize;j++)sum+=rawRms[j];var avg=sum/Math.max(1,blkSize);if(avg<bMin)bMin=avg;if(avg>bMax)bMax=avg;}
+          var secDyn=Math.min(1,(bMax-bMin)/0.055);
+          dyn=spreadDyn*0.6+secDyn*0.4;
+        }
+        st._finalAudit.sAdd=Math.min(0.035,(st._finalAudit.maxRun/110)*0.030);
+        st._finalAudit.eAdd=dyn*0.50;st._finalAudit.dynPct=Math.round(dyn*100);
+        if(st._finalAudit.dynPct>avgDyn)avgDyn=st._finalAudit.dynPct;
+      });
+      auditSummary[1]=activeSlots.length?("（10区間ダイナミクス "+avgDyn+"% 確定）"):"（解析完了）";
+    }else if(idx===2){
+      var topBonus=0;activeSlots.forEach(function(p){var st=stats[p],b=calcTechBonus(st.vib,st.sha,st.kob,st.fall);if(b>topBonus)topBonus=b;});
+      auditSummary[2]="（確定技法ボーナス +"+topBonus.toFixed(2)+"点）";
+    }else if(idx===3){
+      activeSlots.forEach(function(p){var st=stats[p];if(!st._finalAudit)return;var extra=0;if(st._finalAudit.maxRun>=40&&st.vib>=1)extra+=0.25;if(st._finalAudit.dynPct>=65&&(st.sha+(st.kob||0)+(st.fall||0))>=2)extra+=0.20;st._finalAudit.totAdd=extra;});
+      auditSummary[3]="（全パート精密統合スコア確定）";
+    }
+  }
+  var totalMs=3600,t0=Date.now();
   while(true){
     var elp=Date.now()-t0,pct=Math.min(100,(elp/totalMs)*100);
     pBar.style.width=pct.toFixed(1)+"%";
     var activeIdx=Math.min(steps.length-1,Math.floor((pct/100)*steps.length));
+    for(var sIdx=0;sIdx<=activeIdx;sIdx++)runAuditStep(sIdx);
     for(var i=0;i<steps.length;i++){
-      if(i<activeIdx||pct>=99){stepEls[i].style.color="#4ade80";stepEls[i].style.background="rgba(20,83,45,0.45)";stepEls[i].textContent="✅ "+steps[i].replace("中...","完了！");}
+      if(i<activeIdx||pct>=99){runAuditStep(i);stepEls[i].style.color="#4ade80";stepEls[i].style.background="rgba(20,83,45,0.45)";stepEls[i].textContent="✅ "+steps[i].replace("中...","完了！")+auditSummary[i];}
       else if(i===activeIdx){stepEls[i].style.color="#38bdf8";stepEls[i].style.background="rgba(3,105,161,0.35)";stepEls[i].textContent="⚡ "+steps[i];}
     }
     if(elp>=totalMs)break;
     await new Promise(function(r){setTimeout(r,50);});
   }
-  await new Promise(function(r){setTimeout(r,250);});
+  await new Promise(function(r){setTimeout(r,350);});
   ov.remove();
   showResult();
 }
