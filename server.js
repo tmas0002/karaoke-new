@@ -500,6 +500,34 @@ app.post("/api/scores", (req, res) => {
   res.json({ ok: true, badges });
 });
 
+app.get("/api/scores/export", (req, res) => {
+  if (!isAdminAuthed(req)) return res.status(403).json({ error: "Admin auth required" });
+  const db = loadScoresData();
+  res.setHeader("Content-Disposition", `attachment; filename="karaoke-scores-backup-${getTodayStr()}.json"`);
+  res.json(db);
+});
+
+app.post("/api/scores/import", (req, res) => {
+  if (!isAdminAuthed(req)) return res.status(403).json({ error: "Admin auth required" });
+  const body = req.body || {};
+  if (!Array.isArray(body.history)) return res.status(400).json({ error: "Invalid backup format" });
+  saveScoresData({ history: body.history.slice(-1000) });
+  res.json({ ok: true, count: Math.min(1000, body.history.length) });
+});
+
+app.delete("/api/scores", (req, res) => {
+  if (!isAdminAuthed(req)) return res.status(403).json({ error: "Admin auth required" });
+  const mode = String(req.query.mode || "today");
+  const db = loadScoresData();
+  if (mode === "all") {
+    saveScoresData({ history: [] });
+  } else {
+    const today = getTodayStr();
+    saveScoresData({ history: db.history.filter(x => x.date !== today) });
+  }
+  res.json({ ok: true });
+});
+
 app.post("/api/next", (req, res) => {
   playNext();
   res.json({ ok: true });

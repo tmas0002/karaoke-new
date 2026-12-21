@@ -265,5 +265,22 @@ function connectWS(){
   };
   ws.onclose=function(){wsBadge.textContent="再接続中...";wsBadge.style.color="#f59e0b";wsBadge.style.borderColor="#f59e0b";setTimeout(connectWS,1000);};
 }
+var dbCard=el("div","background:rgba(24,24,27,0.95);border:2px solid #0284c7;border-radius:16px;padding:16px;margin-top:16px;",null,root);
+el("div","font-size:15px;font-weight:900;color:#7dd3fc;margin-bottom:6px;","🏆 ランキング・採点履歴データ管理（永続保存）",dbCard);
+var dbStat=el("div","font-size:12px;color:#cbd5e1;margin-bottom:12px;font-weight:bold;","📊 データ件数を確認中...",dbCard);
+function refreshDbStat(){fetch("/api/scores").then(function(r){return r.json();}).then(function(d){var tot=(d&&d.recent)?d.recent.length:0,td=(d&&d.todayTop)?d.todayTop.length:0,sg=(d&&d.songRankings)?d.songRankings.length:0;dbStat.textContent="📊 本日の歌唱記録: "+td+"件 ／ 登録楽曲数: "+sg+"曲（直近履歴 "+tot+"件保持中）";}).catch(function(){dbStat.textContent="📊 データ件数の取得に失敗しました";});}
+refreshDbStat();
+var dbGrid=el("div","display:grid;grid-template-columns:repeat(2,1fr);gap:10px;",null,dbCard);
+var bDbExp=makeBigBtn("💾","バックアップ保存 (JSON)","linear-gradient(180deg,#0c4a6e,#18181b)","#38bdf8","#bae6fd",dbGrid);
+var bDbImp=makeBigBtn("📂","バックアップ復元 (読込)","linear-gradient(180deg,#134e4a,#18181b)","#2dd4bf","#99f6e4",dbGrid);
+var bDbRstToday=makeBigBtn("🧹","本日の順位のみリセット","linear-gradient(180deg,#78350f,#18181b)","#f59e0b","#fde68a",dbGrid);
+var bDbRstAll=makeBigBtn("🗑️","全ランキング完全初期化","linear-gradient(180deg,#7f1d1d,#18181b)","#ef4444","#fecaca",dbGrid);
+var dbFileIn=document.createElement("input");dbFileIn.type="file";dbFileIn.accept=".json,application/json";dbFileIn.style.display="none";document.body.appendChild(dbFileIn);
+bDbExp.onclick=function(){window.location.href="/api/scores/export";};
+bDbImp.onclick=function(){dbFileIn.value="";dbFileIn.click();};
+dbFileIn.onchange=function(){var f=dbFileIn.files&&dbFileIn.files[0];if(!f)return;var rd=new FileReader();rd.onload=function(){try{var obj=JSON.parse(rd.result);if(!obj||!Array.isArray(obj.history)){alert("無効なバックアップファイルです");return;}if(!confirm("バックアップ（"+obj.history.length+"件）を復元して現在のデータを上書きしますか？"))return;fetch("/api/scores/import",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(obj)}).then(function(r){if(!r.ok)throw new Error();return r.json();}).then(function(d){alert("✅ "+d.count+"件のデータを復元しました！");refreshDbStat();}).catch(function(){alert("❌ 復元に失敗しました（管理者セッション切れの場合は再ログインしてください）");});}catch(e){alert("JSONの読み込みに失敗しました");}};rd.readAsText(f);};
+bDbRstToday.onclick=function(){if(!confirm("【確認】本日のランキング記録のみをリセットしますか？\n（※ 曲別の歴代ハイスコアは残ります）"))return;fetch("/api/scores?mode=today",{method:"DELETE"}).then(function(r){if(!r.ok)throw new Error();alert("✅ 本日のランキングをリセットしました！");refreshDbStat();}).catch(function(){alert("❌ リセットに失敗しました（再ログインしてください）");});};
+bDbRstAll.onclick=function(){if(!confirm("【警告】これまでの「歴代ハイスコア」「本日のランキング」「全履歴」をすべて完全に削除しますか？"))return;if(!confirm("本当によろしいですか？この操作は取り消せません。"))return;fetch("/api/scores?mode=all",{method:"DELETE"}).then(function(r){if(!r.ok)throw new Error();alert("✅ 全ランキング・履歴データを完全に初期化しました！");refreshDbStat();}).catch(function(){alert("❌ 初期化に失敗しました（再ログインしてください）");});};
+
 connectWS();
 })();
