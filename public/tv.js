@@ -1,4 +1,4 @@
-(function(){
+(function(){var rSt=document.createElement("style");rSt.textContent="ruby.k-ruby{ruby-align:center;ruby-position:over;} ruby.k-ruby rt{font-size:0.46em;font-weight:900;line-height:1.05;letter-spacing:0.02em;}";document.head.appendChild(rSt);
 function el(t,css,txt,p){var d=document.createElement(t);if(css)d.style.cssText=css;if(txt!=null)d.textContent=txt;if(p)p.appendChild(d);return d;}
 var stTv=document.createElement("style");
 stTv.textContent="*{box-sizing:border-box;} body{margin:0;background:#09090b;color:#fff;height:100vh;overflow:hidden;font-family:'Hiragino Kaku Gothic ProN','Meiryo',sans-serif;} .k-line{font-weight:900;letter-spacing:0.04em;line-height:1.4;filter:drop-shadow(0 3px 6px rgba(0,0,0,0.95));} .k-wipe-span{display:inline-block;white-space:pre;transition:color 0.08s linear;}";
@@ -112,8 +112,8 @@ function syncTvMic(){updTvRtcStat();}
 var titleCard=el("div","position:absolute;inset:0;z-index:50;display:none;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 45%,#1e3a8a 0%,#0f172a 90%);padding:28px;text-align:center;",null,mainMon);var tcBadge=el("div","background:linear-gradient(90deg,#f59e0b,#ef4444);color:#fff;font-weight:900;font-size:16px;padding:6px 22px;border-radius:999px;margin-bottom:18px;","NOW LOADING",titleCard);var tcTitle=el("div","font-size:clamp(30px,4.2vw,56px);font-weight:900;color:#fff;text-shadow:0 4px 16px rgba(0,0,0,0.8);margin-bottom:14px;line-height:1.25;max-width:92%;","---",titleCard);var tcArtist=el("div","font-size:clamp(18px,2.5vw,32px);font-weight:bold;color:#fde047;border-top:2px solid rgba(253,224,71,0.4);padding-top:12px;margin-bottom:22px;max-width:85%;","---",titleCard);var tcSub=el("div","font-size:15px;color:#7dd3fc;font-weight:bold;background:rgba(15,23,42,0.7);border:1px solid #38bdf8;padding:6px 18px;border-radius:999px;margin-bottom:12px;","⏳ 歌詞とメロディを事前解析しています...",titleCard);var tcLyrInfo=el("div","font-size:14px;color:#fde047;font-weight:900;background:rgba(30,41,59,0.85);border:1.5px solid #f59e0b;padding:6px 18px;border-radius:10px;","⏳ 歌詞フォーマットを確認中...",titleCard);
 var stage=el("div","flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:8px 14px 48px 14px;z-index:5;pointer-events:none;",null,mainMon);
 var lyrWrap=el("div","width:98%;max-width:1160px;display:flex;flex-direction:column;gap:12px;justify-content:center;",null,stage);
-var lyrCur=el("div","font-size:clamp(22px,2.7vw,38px);line-height:1.3;word-break:break-word;text-align:center;color:#fff;","♪ スマモクから曲を選んでスタート ♪",lyrWrap);lyrCur.className="k-line";
-var lyrNxt=el("div","display:none;font-size:clamp(22px,2.7vw,38px);line-height:1.3;word-break:break-word;text-align:right;color:#e2e8f0;",null,lyrWrap);lyrNxt.className="k-line";
+var lyrCur=el("div","font-size:clamp(21px,2.6vw,36px);line-height:1.55;word-break:break-word;text-align:center;color:#fff;","♪ スマモクから曲を選んでスタート ♪",lyrWrap);lyrCur.className="k-line";
+var lyrNxt=el("div","display:none;font-size:clamp(21px,2.6vw,36px);line-height:1.55;word-break:break-word;text-align:right;color:#e2e8f0;",null,lyrWrap);lyrNxt.className="k-line";
 var lyrSubNext=el("div","display:none;font-size:clamp(15px,1.9vw,22px);line-height:1.2;font-weight:900;text-align:center;color:#fde047;letter-spacing:0.15em;",null,lyrWrap);lyrSubNext.className="k-line";
 var qrBox=el("div","background:#ffffff;color:#09090b;border:3px solid #f59e0b;border-radius:16px;padding:10px 18px;margin-top:18px;display:flex;align-items:center;gap:14px;",null,stage);
 var qrImg=el("img","width:96px;height:96px;display:block;background:#f1f5f9;",null,qrBox);
@@ -145,11 +145,38 @@ function parseLyrics(raw){
     if(/^M:/i.test(body)){part=1;body=body.slice(2).trim();}else if(/^F:/i.test(body)){part=2;body=body.slice(2).trim();}
     var cleanTxt=body.replace(/<\d+:\d+(?:[.:]\d+)?>/g,"").trim();
     if(!cleanTxt){parsed.push({time:t,endTime:t,text:"",empty:true,part:0,order:order});return;}
-    var words=new Array(),re=/<(\d+):(\d+(?:[.:]\d+)?)>([^<]*)/g,wm,hasTag=false;
-    var firstIdx=body.search(/<\d+:\d+(?:[.:]\d+)?>/);
-    if(firstIdx>0){words.push({time:t,text:body.slice(0,firstIdx)});}
-    while((wm=re.exec(body))!==null){hasTag=true;var secStr=wm.at(2).replace(":",".");words.push({time:parseInt(wm.at(1),10)*60+parseFloat(secStr),text:wm.at(3)});}
-    parsed.push({time:t,endTime:t+4.0,text:body.replace(/<\d+:\d+(?:[.:]\d+)?>/g,""),words:hasTag?words:null,empty:false,part:part,order:order});
+    var segs=[],tagRe=/<(\d+):(\d+(?:[.:]\d+)?)>/g,lastPos=0,curTime=t,hasTag=false,tm;
+    while((tm=tagRe.exec(body))!==null){
+      if(tm.index>lastPos)segs.push({time:curTime,text:body.slice(lastPos,tm.index)});
+      curTime=parseInt(tm[1],10)*60+parseFloat(tm[2].replace(":","."));hasTag=true;lastPos=tagRe.lastIndex;
+    }
+    if(lastPos<body.length)segs.push({time:curTime,text:body.slice(lastPos)});
+    var chars=[];
+    segs.forEach(function(sg){for(var ci=0;ci<sg.text.length;ci++){chars.push({ch:sg.text[ci],time:sg.time});}});
+    var isKanji=function(ch){return /[\u4E00-\u9FFF\u3400-\u4DBF\uF900-\uFAFF々ヶ〆]/.test(ch);};
+    var tokens=[],idx=0;
+    while(idx<chars.length){
+      var c=chars[idx].ch;
+      if((c==="("||c==="（")&&tokens.length>0&&!tokens[tokens.length-1].ruby&&isKanji(tokens[tokens.length-1].text)){
+        var closeIdx=-1,rStr="";
+        for(var j=idx+1;j<chars.length;j++){
+          if(chars[j].ch===")"||chars[j].ch==="）"){closeIdx=j;break;}
+          rStr+=chars[j].ch;
+        }
+        if(closeIdx>idx+1&&rStr.trim().length>0){
+          var kEnd=tokens.length-1,kStart=kEnd;
+          while(kStart>0&&!tokens[kStart-1].ruby&&isKanji(tokens[kStart-1].text))kStart--;
+          var baseTxt="",firstTime=tokens[kStart].time;
+          for(var k=kStart;k<=kEnd;k++)baseTxt+=tokens[k].text;
+          tokens.splice(kStart,kEnd-kStart+1,{time:firstTime,text:baseTxt,ruby:rStr.trim()});
+          idx=closeIdx+1;continue;
+        }
+      }
+      tokens.push({time:chars[idx].time,text:c,ruby:null});
+      idx++;
+    }
+    var plainNoRuby=tokens.map(function(tk){return tk.text;}).join("");
+    parsed.push({time:t,endTime:t+4.0,text:plainNoRuby,words:tokens,hasTag:hasTag,empty:false,part:part,order:order});
   });
   parsed.sort(function(a,b){return a.time!==b.time?(a.time-b.time):(a.order-b.order);});
   var merged=new Array();
@@ -197,12 +224,22 @@ function drawWipe(target,line,t,baseColor,litColor){
   if(target._lineRef!==line){
     target._lineRef=line;target.style.color=baseColor;target.innerHTML="";target._spans=new Array();
     if(line.words&&line.words.length){
-      line.words.forEach(function(w){var sp=document.createElement("span");sp.className="k-wipe-span";sp.textContent=w.text;sp.style.color=baseColor;target.appendChild(sp);target._spans.push({el:sp,start:w.time,lit:false});});
+      line.words.forEach(function(w){
+        if(w.ruby){
+          var rb=document.createElement("ruby");rb.className="k-wipe-span k-ruby";rb.style.color=baseColor;
+          rb.appendChild(document.createTextNode(w.text));
+          var rt=document.createElement("rt");rt.textContent=w.ruby;rt.style.color=baseColor;rb.appendChild(rt);
+          target.appendChild(rb);target._spans.push({el:rb,rt:rt,start:w.time,lit:false});
+        }else{
+          var sp=document.createElement("span");sp.className="k-wipe-span";sp.textContent=w.text;sp.style.color=baseColor;
+          target.appendChild(sp);target._spans.push({el:sp,rt:null,start:w.time,lit:false});
+        }
+      });
     }else{
-      var sp=document.createElement("span");sp.className="k-wipe-span";sp.textContent=line.text||"";sp.style.color=baseColor;target.appendChild(sp);target._spans.push({el:sp,start:line.time,lit:false});
+      var sp=document.createElement("span");sp.className="k-wipe-span";sp.textContent=line.text||"";sp.style.color=baseColor;target.appendChild(sp);target._spans.push({el:sp,rt:null,start:line.time,lit:false});
     }
   }
-  if(target._spans){for(var i=0;i<target._spans.length;i++){var item=target._spans.at(i),sh=(t>=0&&t>=item.start);if(item.lit!==sh){item.lit=sh;item.el.style.color=sh?litColor:baseColor;}}}
+  if(target._spans){for(var i=0;i<target._spans.length;i++){var item=target._spans.at(i),sh=(t>=0&&t>=item.start);if(item.lit!==sh){item.lit=sh;var cNow=sh?litColor:baseColor;item.el.style.color=cNow;if(item.rt)item.rt.style.color=cNow;}}}
 }
 async function preAnalyzeSong(streamUrl,songTitle,songArtist){
   preGuide=[];preCands=[];tvMode.textContent="解析エンジン: ⏳ メロディ解析中...";if(tcSub)tcSub.textContent="⏳ 高速メロディ解析中...";
