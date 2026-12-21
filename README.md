@@ -1,11 +1,21 @@
-# 🎤 Jellyfin Karaoke Pro (`karaoke-new`)
+# 🎤 OASYS Karaoke Pro (`karaoke-new`)
 
-<p>
-  <a href="#-4画面システム機能一覧"><img src="https://img.shields.io/badge/Node.js-20%2B-339933?logo=nodedotjs&logoColor=white" alt="Node.js"></a>   <a href="#-起動方法アクセスurl"><img src="https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white" alt="Docker"></a>   <a href="#-カラオケシステム全体配線接続図"><img src="https://img.shields.io/badge/Jellyfin-Integration-00A4DC?logo=jellyfin&logoColor=white" alt="Jellyfin"></a>   <a href="#-4画面システム機能一覧"><img src="https://img.shields.io/badge/WebRTC-7_Mic_Sync-f59e0b?logo=webrtc&logoColor=white" alt="WebRTC"></a>
+<p align="left">
+  <a href="#-4画面システム機能一覧"><img src="https://img.shields.io/badge/Node.js-20%2B-339933?logo=nodedotjs&logoColor=white" alt="Node.js"></a>
+  <a href="#-起動方法詳細構築ガイド"><img src="https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white" alt="Docker"></a>
+  <a href="#-カラオケシステム全体配線接続図"><img src="https://img.shields.io/badge/Jellyfin-Integration-00A4DC?logo=jellyfin&logoColor=white" alt="Jellyfin"></a>
+  <a href="#-4画面システム機能一覧"><img src="https://img.shields.io/badge/WebRTC-7_Mic_Sync-f59e0b?logo=webrtc&logoColor=white" alt="WebRTC"></a>
 </p>
 
 > **Jellyfin と連携して動作する、自宅用・本格精密採点カラオケシステムです。**
-> TV画面・スマホリモコン（スマモク）・管理画面に加え、別リポジトリの **[karaoke-mic-sender](https://github.com/tmas0002/karaoke-mic-sender)**（Raspberry Pi 有線マイク専用機）とリアルタイムに連携します。
+> TV画面・スマホリモコン（スマモク）・管理画面に加え、別リポジトリの **[karaoke-mic-sender](https://github.com)**（Raspberry Pi 有線マイク専用機）とリアルタイムに連携します。
+
+- 🔌 [システム全体配線・接続図](#-カラオケシステム全体配線接続図)
+- ✨ [4画面・システム機能一覧](#-4画面システム機能一覧)
+- 🚀 [起動方法・詳細構築ガイド](#-起動方法詳細構築ガイド)
+- 🔒 [セキュリティ対策（リバースプロキシ併用時）](#-セキュリティ対策テレビ画面管理画面の外部公開遮断リバースプロキシ併用時)
+- 📝 [歌詞ファイル（ELRC / LRC）推奨フォーマット](#-歌詞ファイルelrc--lrcの推奨フォーマットと切り替え機能)
+- 📜 [更新履歴 (CHANGELOG.md)](./CHANGELOG.md)
 
 ---
 
