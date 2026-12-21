@@ -242,8 +242,20 @@ function drawWipe(target,line,t,baseColor,litColor){
   }
   if(target._spans){for(var i=0;i<target._spans.length;i++){var item=target._spans.at(i),sh=(t>=0&&t>=item.start);if(item.lit!==sh){item.lit=sh;var cNow=sh?litColor:baseColor;item.el.style.color=cNow;if(item.rt)item.rt.style.color=cNow;}}}
 }
+window._preCache=null;
+function applyCachedPitchMode(mode){
+  if(!window._preCache)return false;
+  var c=window._preCache,useHigh=(mode===true||mode==="vocaloid")?true:(mode==="normal"?false:c.autoHigh);
+  var sel=useHigh?c.vocaloid:c.normal;
+  preGuide=sel.guide.slice();
+  preCands=sel.cands.map(function(x){return x?x.slice():null;});
+  var tag=!c.isVocalTrack?"オフボーカル":(useHigh?"ボカロ高音域":"通常ボーカル");
+  tvMode.textContent="解析エンジン: 完了 ["+tag+"]";
+  if(tcSub)tcSub.textContent="✅ 解析完了 ["+tag+"] まもなくスタート！";
+  return true;
+}
 async function preAnalyzeSong(streamUrl,songTitle,songArtist){
-  preGuide=[];preCands=[];tvMode.textContent="解析エンジン: ⏳ メロディ解析中...";if(tcSub)tcSub.textContent="⏳ 高速メロディ解析中...";
+  window._preCache=null;preGuide=[];preCands=[];tvMode.textContent="解析エンジン: ⏳ 全モード一括解析中...";if(tcSub)tcSub.textContent="⏳ 全モード高速メロディ解析中...";
   try{
     var rawUrl=streamUrl.split("?")[0],res=await fetch(rawUrl),arrBuf=await res.arrayBuffer();
     var AC=window.AudioContext||window.webkitAudioContext,tmpCtx=new AC(),audioBuf=await tmpCtx.decodeAudioData(arrBuf);
@@ -251,24 +263,95 @@ async function preAnalyzeSong(streamUrl,songTitle,songArtist){
     var totalSq=0,cE=0,sE=0,cnt=0;for(var i=0;i<len;i+=256){var m=(ch0[i]+ch1[i])*0.5,s=(ch0[i]-ch1[i])*0.5;totalSq+=m*m;cE+=m*m;sE+=s*s;cnt++;}
     var gRms=Math.sqrt(totalSq/Math.max(1,cnt)),gain=gRms>0.00005?Math.min(24,0.16/gRms):1,sil=Math.max(0.00012,gRms*0.025);
     var meta=(songTitle||"")+" "+(songArtist||""),fOff=/off[\s\-_]*vocal|instrumental|\binst\b|カラオケ/i.test(meta);
-    var fVocaloid=/初音ミク|鏡音リン|鏡音レン|巡音ルカ|重音テト|ずんだもん|ボカロ|vocaloid|cevio|synthv|synthesizer\s*v|utau/i.test(meta);
-    isVocalTrack=fOff?false:((cE/(sE+0.00001))>1.05);var useVocHigh=(isSynthVocal===true||isSynthVocal==="vocaloid")?true:(isSynthVocal==="normal"?false:fVocaloid);
-    var stepSec=0.15,repCnt=3,stepS=Math.floor(sr*stepSec),fft=1024,hzB=sr/fft,maxHz=useVocHigh?2600:2000;
-    var minB=Math.max(1,Math.floor(125/hzB)),maxB=Math.min(Math.floor(fft/2)-2,Math.ceil(maxHz/hzB)),stride=Math.max(1,Math.floor(sr/6000));
+    var artStr=String(songArtist||""),ttlStr=String(songTitle||"");var fVocaloid=/初音ミク|鏡音|巡音|重音テト|ずんだもん|ボカロ|ボーカロイド|vocaloid|cevio|synthv|synthesizer|utau|miku|teto|kafu/i.test(meta)||/可不|星界|裏命|狐子|羽累|flower|歌愛ユキ|音街ウナ|結月ゆかり|紲星あかり|琴葉|東北きりたん|東北ずん子|小春六花|夏色花梨|花隈千冬|\bgumi\b|\bia\b/i.test(artStr)||/(?:feat|ft)\.?\s*(?:可不|星界|裏命|flower|歌愛ユキ|音街ウナ|ゆかり|あかり|きりたん|gumi|ia)/i.test(ttlStr);
+    isVocalTrack=fOff?false:((cE/(sE+0.00001))>1.05);
+    var stepSec=0.15,repCnt=3,stepS=Math.floor(sr*stepSec),fft=1024,hzB=sr/fft;
+    var minB=Math.max(1,Math.floor(125/hzB)),maxB=Math.min(Math.floor(fft/2)-2,Math.ceil(2600/hzB)),maxBNorm=Math.min(maxB,Math.ceil(2000/hzB)),stride=Math.max(1,Math.floor(sr/6000));
     var S=Math.floor(fft/stride),cosT={},sinT={},cos2T={},sin2T={};
     for(var k=minB;k<=maxB;k++){var c1=new Float32Array(S),s1=new Float32Array(S),c2=new Float32Array(S),s2=new Float32Array(S),w1=2*Math.PI*k/fft;for(var j=0;j<S;j++){var nn=j*stride,w=0.5*(1-Math.cos(2*Math.PI*nn/(fft-1)));c1[j]=Math.cos(w1*nn)*w;s1[j]=Math.sin(w1*nn)*w;c2[j]=Math.cos(w1*2*nn)*w;s2[j]=Math.sin(w1*2*nn)*w;}cosT[k]=c1;sinT[k]=s1;cos2T[k]=c2;sin2T[k]=s2;}
-    var fc=0,vBuf=new Float32Array(S),rawSteps=[],sideCancel=isVocalTrack?0.55:0.15,maxCands=isVocalTrack?3:5;
-    for(var pos=0;pos+fft<len;pos+=stepS){if((++fc%300)===0)await new Promise(function(r){setTimeout(r,0);});var rms=0,vRms=0;for(var j=0;j<S;j++){var idx=pos+j*stride,ms=(ch0[idx]+ch1[idx])*0.5,ss=(ch0[idx]-ch1[idx])*0.5,vv=(ms-sideCancel*ss)*gain;rms+=ms*ms;vRms+=vv*vv;vBuf[j]=vv;}if(Math.sqrt(rms/S)<sil&&Math.sqrt(vRms/S)<sil*gain){rawSteps.push(null);continue;}var locGain=Math.min(4.0,0.18/Math.max(0.01,Math.sqrt(vRms/S))),cands=[];for(var k=minB;k<=maxB;k++){var r1=0,i1=0,r2=0,i2=0,c1=cosT[k],s1=sinT[k],c2=cos2T[k],s2=sin2T[k];for(var j=0;j<S;j++){var v=vBuf[j]*locGain;r1+=v*c1[j];i1-=v*s1[j];r2+=v*c2[j];i2-=v*s2[j];}var m1=Math.hypot(r1,i1),m2=Math.hypot(r2,i2),midi=69+12*Math.log2((k*hzB)/440),vw=isVocalTrack?(useVocHigh?((midi>=57&&midi<=83)?1.80:((midi>=52&&midi<57)?1.15:((midi>83&&midi<=87)?0.65:0.30))):((midi>=57&&midi<=81)?1.85:((midi>=52&&midi<57)?1.15:((midi>81&&midi<=85)?0.70:0.30)))):((midi>=58&&midi<=82)?1.85:((midi>=53&&midi<58)?1.10:0.30)),sc=m1*(m2+0.65)*vw;if(sc>0.0005)cands.push({m:midi,s:sc});}cands.sort(function(a,b){return b.s-a.s;});var topM=[];for(var ci=0;ci<cands.length&&topM.length<maxCands;ci++){var cm=cands[ci].m;if(!topM.some(function(x){return Math.abs(x-cm)<1.1;}))topM.push(cm);}rawSteps.push(topM.length?topM:null);}
-    var trackedPrev=null;
-    for(var i=0;i<rawSteps.length;i++){var cl=rawSteps[i];if(cl&&!isVocalTrack&&trackedPrev!==null){var bestIdx=0,bestJump=99;for(var ci=0;ci<cl.length;ci++){var jp=Math.abs(cl[ci]-trackedPrev)+ci*0.65;if(jp<bestJump){bestJump=jp;bestIdx=ci;}}if(bestIdx>0&&Math.abs(cl[bestIdx]-trackedPrev)<=5.5){var picked=cl[bestIdx];cl.splice(bestIdx,1);cl.unshift(picked);}}var cur=cl?cl[0]:null,prv=i>0&&rawSteps[i-1]?rawSteps[i-1][0]:null,nxt=i+1<rawSteps.length&&rawSteps[i+1]?rawSteps[i+1][0]:null;if(cur!==null&&prv===null&&nxt===null){cur=null;cl=null;}else if(cur!==null&&prv!==null&&Math.abs(cur-prv)>9&&nxt!==null&&Math.abs(nxt-prv)<3.5){cur=(prv+nxt)*0.5;if(cl)cl[0]=cur;}if(cur!==null)trackedPrev=cur;for(var r=0;r<repCnt;r++){preGuide.push(cur);preCands.push(cl);}}
-    tmpCtx.close().catch(function(){});var tag=!isVocalTrack?"オフボーカル":(useVocHigh?"ボカロ高音域":"通常ボーカル");tvMode.textContent="解析エンジン: 完了 ["+tag+"]";if(tcSub)tcSub.textContent="✅ 解析完了 ["+tag+"] まもなくスタート！";
+    var fc=0,vBuf=new Float32Array(S),rawNorm=[],rawVoc=[],sideCancel=isVocalTrack?0.55:0.15,maxCands=isVocalTrack?3:5;
+    for(var pos=0;pos+fft<len;pos+=stepS){
+      if((++fc%300)===0)await new Promise(function(r){setTimeout(r,0);});
+      var rms=0,vRms=0;for(var j=0;j<S;j++){var idx=pos+j*stride,ms=(ch0[idx]+ch1[idx])*0.5,ss=(ch0[idx]-ch1[idx])*0.5,vv=(ms-sideCancel*ss)*gain;rms+=ms*ms;vRms+=vv*vv;vBuf[j]=vv;}
+      if(Math.sqrt(rms/S)<sil&&Math.sqrt(vRms/S)<sil*gain){rawNorm.push(null);rawVoc.push(null);continue;}
+      var locGain=Math.min(4.0,0.18/Math.max(0.01,Math.sqrt(vRms/S))),cNorm=[],cVoc=[];
+      for(var k=minB;k<=maxB;k++){
+        var r1=0,i1=0,r2=0,i2=0,c1=cosT[k],s1=sinT[k],c2=cos2T[k],s2=sin2T[k];
+        for(var j=0;j<S;j++){var v=vBuf[j]*locGain;r1+=v*c1[j];i1-=v*s1[j];r2+=v*c2[j];i2-=v*s2[j];}
+        var baseSc=Math.hypot(r1,i1)*(Math.hypot(r2,i2)+0.65);if(baseSc<=0.0003)continue;
+        var midi=69+12*Math.log2((k*hzB)/440);
+        if(k<=maxBNorm){var vwN=isVocalTrack?((midi>=57&&midi<=81)?1.85:((midi>=52&&midi<57)?1.15:((midi>81&&midi<=85)?0.70:0.30))):((midi>=58&&midi<=82)?1.85:((midi>=53&&midi<58)?1.10:0.30));if(baseSc*vwN>0.0005)cNorm.push({m:midi,s:baseSc*vwN});}
+        var vwV=isVocalTrack?((midi>=60&&midi<=96)?1.65:((midi>=55&&midi<60)?1.15:0.45)):((midi>=58&&midi<=82)?1.85:((midi>=53&&midi<58)?1.10:0.30));if(baseSc*vwV>0.0005)cVoc.push({m:midi,s:baseSc*vwV});
+      }
+      cNorm.sort(function(a,b){return b.s-a.s;});var topN=[];for(var ci=0;ci<cNorm.length&&topN.length<maxCands;ci++){var cm=cNorm[ci].m;if(!topN.some(function(x){return Math.abs(x-cm)<1.1;}))topN.push(cm);}rawNorm.push(topN.length?topN:null);
+      cVoc.sort(function(a,b){return b.s-a.s;});var topV=[];for(var ci=0;ci<cVoc.length&&topV.length<maxCands;ci++){var cm=cVoc[ci].m;if(!topV.some(function(x){return Math.abs(x-cm)<1.1;}))topV.push(cm);}rawVoc.push(topV.length?topV:null);
+    }
+    function buildTrack(rs){var gOut=[],cOut=[],tp=null;for(var i=0;i<rs.length;i++){var cl=rs[i];if(cl&&!isVocalTrack&&tp!==null){var bi=0,bj=99;for(var ci=0;ci<cl.length;ci++){var jp=Math.abs(cl[ci]-tp)+ci*0.65;if(jp<bj){bj=jp;bi=ci;}}if(bi>0&&Math.abs(cl[bi]-tp)<=5.5){var pk=cl[bi];cl.splice(bi,1);cl.unshift(pk);}}var cur=cl?cl[0]:null,prv=i>0&&rs[i-1]?rs[i-1][0]:null,nxt=i+1<rs.length&&rs[i+1]?rs[i+1][0]:null;if(cur!==null&&prv===null&&nxt===null){cur=null;cl=null;}else if(cur!==null&&prv!==null&&Math.abs(cur-prv)>9&&nxt!==null&&Math.abs(nxt-prv)<3.5){cur=(prv+nxt)*0.5;if(cl)cl[0]=cur;}if(cur!==null)tp=cur;for(var r=0;r<repCnt;r++){gOut.push(cur);cOut.push(cl);}}return{guide:gOut,cands:cOut};}
+var vocFrames=0,highFrames=0,midHighFrames=0,flatFrames=0;
+    for(var vi=0;vi<rawVoc.length;vi++){
+      if(rawVoc[vi]&&rawVoc[vi].length>0){
+        vocFrames++;
+        var vm=rawVoc[vi][0];
+        if(vm>=80.5)highFrames++;
+        if(vm>=77.0)midHighFrames++;
+        if(vi>0&&rawVoc[vi-1]&&Math.abs(vm-rawVoc[vi-1][0])<0.08)flatFrames++;
+      }
+    }
+    var highRatio=vocFrames>10?(highFrames/vocFrames):0;
+    var midHighRatio=vocFrames>10?(midHighFrames/vocFrames):0;
+    var flatRatio=vocFrames>10?(flatFrames/vocFrames):0;
+    var audioIsVocaloid=isVocalTrack&&(highRatio>=0.09||midHighRatio>=0.25||(highRatio>=0.06&&flatRatio>=0.28));
+    window._preCache={isVocalTrack:isVocalTrack,autoHigh:(fVocaloid||audioIsVocaloid),normal:buildTrack(rawNorm),vocaloid:buildTrack(rawVoc)};
+    tmpCtx.close().catch(function(){});applyCachedPitchMode(isSynthVocal);
   }catch(e){tvMode.textContent="解析エンジン: リアルタイム";}
-}
-var tvBaseOffset=0,tvAppliedKey=0,tvRawId="";
+}var tvBaseOffset=0,tvAppliedKey=0,tvRawId="";
 function applyTvKeyShift(shift){var s=Number(shift)||0;if(audio){audio.preservesPitch=true;audio.playbackRate=1.0;}if(!tvRawId||!audio||s===tvAppliedKey)return;var cur=((audio.currentTime||0)+(window.tvBaseOffset||0));tvAppliedKey=s;window.tvBaseOffset=cur;tvBaseOffset=cur;audio.oncanplay=function(){audio.oncanplay=null;if(window.isPreAnalyzing||window.isPreCount)return;var p=audio.play();if(p&&p.catch)p.catch(function(){audio.muted=true;audio.play().then(function(){setTimeout(function(){audio.muted=false;},150);}).catch(function(){});});};audio.src="/api/stream/"+tvRawId+"?key="+s+"&t="+cur.toFixed(2);audio.load();}
 function setupAudio(){if(audio){audio.preservesPitch=true;audio.playbackRate=1.0;}}
 ["pointerdown","keydown","click"].forEach(function(ev){document.addEventListener(ev,function(){ensureTvActx();if(currentSongId&&audio&&audio.paused&&!window.isPreCount)audio.play().catch(function(){});},{passive:true});});
 var playLockBtn=el("button","display:none;position:fixed;inset:0;margin:auto;width:340px;height:76px;background:#ef4444;color:#fff;border:3px solid #fde047;border-radius:16px;font-size:18px;font-weight:900;z-index:999;cursor:pointer;","▶ 決定ボタンを押して再生開始",document.body);
+
+function skipToFirstLyric(){
+  var ne=(lyricsData||[]).filter(function(x){return !x.empty;});
+  if(!ne.length)return;
+  var tgt=Math.max(0,ne[0].time-2.5);
+  if((audio.currentTime||0)+(window.tvBaseOffset||0)>=tgt)return;
+  if(tvAppliedKey!==0&&tvRawId){window.tvBaseOffset=tgt;tvBaseOffset=tgt;audio.oncanplay=function(){audio.oncanplay=null;audio.play().catch(function(){});};audio.src="/api/stream/"+tvRawId+"?key="+tvAppliedKey+"&t="+tgt.toFixed(2);audio.load();}
+  else{window.tvBaseOffset=0;tvBaseOffset=0;audio.currentTime=tgt;}
+  
+}
+
+function playPartySe(kind){
+  try{
+    var AC=window.AudioContext||window.webkitAudioContext;
+    if(!window._seCtx||window._seCtx.state==="closed")window._seCtx=new AC();
+    var ctx=window._seCtx;if(ctx.state==="suspended")ctx.resume().catch(function(){});
+    var now=ctx.currentTime;
+    if(kind==="clap"){
+      for(var c=0;c<14;c++){
+        var t0=now+c*0.075+Math.random()*0.02,len=Math.floor(ctx.sampleRate*0.09),buf=ctx.createBuffer(1,len,ctx.sampleRate),ch=buf.getChannelData(0);
+        for(var i=0;i<len;i++)ch[i]=(Math.random()*2-1)*Math.exp(-i/(ctx.sampleRate*0.022));
+        var src=ctx.createBufferSource();src.buffer=buf;var flt=ctx.createBiquadFilter();flt.type="bandpass";flt.frequency.value=1100+Math.random()*500;
+        var g=ctx.createGain();g.gain.value=0.35;src.connect(flt);flt.connect(g);g.connect(ctx.destination);src.start(t0);
+      }
+      for(var sp=0;sp<18;sp++)sparkles.push({x:(Math.random()-0.5)*260,y:68,vx:(Math.random()-0.5)*4,vy:1.5+Math.random()*3,life:1.3,col:"#fde047",sz:4});
+    }else if(kind==="tamb"){
+      for(var j=0;j<4;j++){
+        var t0=now+j*0.045,len=Math.floor(ctx.sampleRate*0.14),buf=ctx.createBuffer(1,len,ctx.sampleRate),ch=buf.getChannelData(0);
+        for(var i=0;i<len;i++)ch[i]=(Math.random()*2-1)*Math.exp(-i/(ctx.sampleRate*0.035));
+        var src=ctx.createBufferSource();src.buffer=buf;var hp=ctx.createBiquadFilter();hp.type="highpass";hp.frequency.value=5200;
+        var g=ctx.createGain();g.gain.value=0.45;src.connect(hp);hp.connect(g);g.connect(ctx.destination);src.start(t0);
+      }
+      for(var sp=0;sp<16;sp++)sparkles.push({x:(Math.random()-0.5)*240,y:72,vx:(Math.random()-0.5)*4,vy:1.5+Math.random()*3,life:1.2,col:"#38bdf8",sz:4});
+    }else if(kind==="fanfare"){
+      [{f:523.25,t:0,d:0.13},{f:659.25,t:0.12,d:0.13},{f:783.99,t:0.24,d:0.14},{f:1046.5,t:0.38,d:0.65}].forEach(function(n){
+        var o=ctx.createOscillator(),g=ctx.createGain();o.type="triangle";o.frequency.setValueAtTime(n.f,now+n.t);
+        g.gain.setValueAtTime(0.001,now+n.t);g.gain.linearRampToValueAtTime(0.28,now+n.t+0.02);g.gain.exponentialRampToValueAtTime(0.001,now+n.t+n.d);
+        o.connect(g);g.connect(ctx.destination);o.start(now+n.t);o.stop(now+n.t+n.d+0.03);
+      });
+      for(var sp=0;sp<26;sp++)sparkles.push({x:(Math.random()-0.5)*300,y:75,vx:(Math.random()-0.5)*5,vy:1.5+Math.random()*3.5,life:1.5,col:"#f472b6",sz:4.5});
+    }
+  }catch(e){}
+}
 playLockBtn.onclick=function(){playLockBtn.style.display="none";if(audio.readyState<2){audio.oncanplay=function(){audio.oncanplay=null;if(!window.isPreAnalyzing&&!window.isPreCount)audio.play().catch(function(){});};}var pp=audio.play();if(pp&&pp.catch)pp.catch(function(){playLockBtn.style.display="none";setTimeout(function(){if(currentSongId&&audio&&audio.paused&&!window.isPreAnalyzing&&!window.isPreCount)audio.play().catch(function(){});},500);});};
 async function startSong(song){
   currentSongId=song.uid||song.id;window.isPreAnalyzing=true;window.isPreCount=false;lyricOffset=0;qrBox.style.display="none";playLockBtn.style.display="none";resetStats();
@@ -351,7 +434,7 @@ function connectWS(){
       else if(d.cmd==="SEEK"&&typeof d.time==="number"){if(tvAppliedKey!==0&&tvRawId){window.tvBaseOffset=d.time;tvBaseOffset=d.time;audio.oncanplay=function(){audio.oncanplay=null;audio.play().catch(function(){});};audio.src="/api/stream/"+tvRawId+"?key="+tvAppliedKey+"&t="+d.time.toFixed(2);audio.load();}else{window.tvBaseOffset=0;tvBaseOffset=0;audio.currentTime=d.time;}}
       else if(d.cmd==="TOGGLE_QR"){qrBox.style.display=(qrBox.style.display==="none")?"flex":"none";}
       else if(d.cmd==="CLOSE_RESULT"){closeResultAndNext();}
-      else if(d.cmd==="LYRIC_OFFSET"){lyricOffset=Number(d.value)||0;tickTv();}else if(d.cmd==="SET_SYNTH"){isSynthVocal=(d.value===true)?"vocaloid":((d.value===false)?"normal":(d.value||"auto"));if(tvRawId)preAnalyzeSong("/api/stream/"+tvRawId,tvTitle.textContent,tvArtist.textContent);}
+      else if(d.cmd==="LYRIC_OFFSET"){lyricOffset=Number(d.value)||0;tickTv();}else if(d.cmd==="SKIP_INTRO"){skipToFirstLyric();}else if(d.cmd==="PLAY_SE"){playPartySe(d.value);}else if(d.cmd==="SET_SYNTH"){isSynthVocal=(d.value===true)?"vocaloid":((d.value===false)?"normal":(d.value||"auto"));if(!applyCachedPitchMode(isSynthVocal)&&tvRawId)preAnalyzeSong("/api/stream/"+tvRawId,tvTitle.textContent,tvArtist.textContent);else tickTv();}
     }
   };
   ws.onopen=function(){sendWS({type:"RTC_REQ"});};ws.onclose=function(){setTimeout(connectWS,1000);};
@@ -373,10 +456,12 @@ function tickTv(){
     var ne=lyricsData.filter(function(x){return !x.empty;});
     var shortGap=actEmpty&&nxtS&&((actEmpty.endTime-actEmpty.time)<4.5);
     if(actM||actF){lyrCur.style.textAlign="left";lyrNxt.style.textAlign="right";drawWipe(lyrCur,actM,lt,"#ffffff","#38bdf8");drawWipe(lyrNxt,actF,lt,"#fce7f3","#fb7185");lyrSubNext.textContent="";}
-    else if(actS){var idx=ne.indexOf(actS),nl=(idx>=0&&idx+1<ne.length)?ne.at(idx+1):null,shN=(nl&&(nl.time-lt)<=3)?nl:null;lyrCur.style.textAlign="left";lyrNxt.style.textAlign="right";if(idx%2===0){drawWipe(lyrCur,actS,lt,"#ffffff","#fde047");drawWipe(lyrNxt,shN,-1,"#e2e8f0","#fde047");}else{drawWipe(lyrNxt,actS,lt,"#ffffff","#fde047");drawWipe(lyrCur,shN,-1,"#e2e8f0","#fde047");}lyrSubNext.textContent="";}
+    else if(actS){var idx=ne.indexOf(actS),nl=(idx>=0&&idx+1<ne.length)?ne.at(idx+1):null,shN=(nl&&(nl.time-lt)<=3)?nl:null;var cLit=actS.part===1?"#38bdf8":(actS.part===2?"#f472b6":"#fde047"),nLit=shN?(shN.part===1?"#38bdf8":(shN.part===2?"#f472b6":"#fde047")):"#fde047";lyrCur.style.textAlign="left";lyrNxt.style.textAlign="right";if(idx%2===0){drawWipe(lyrCur,actS,lt,"#ffffff",cLit);drawWipe(lyrNxt,shN,-1,"#e2e8f0",nLit);}else{drawWipe(lyrNxt,actS,lt,"#ffffff",cLit);drawWipe(lyrCur,shN,-1,"#e2e8f0",nLit);}lyrSubNext.textContent="";}
     else if(shortGap){var idx=ne.indexOf(nxtS),nl=(idx>=0&&idx+1<ne.length)?ne.at(idx+1):null;lyrCur.style.textAlign="left";lyrNxt.style.textAlign="right";if(idx%2===0){drawWipe(lyrCur,nxtS,-1,"#ffffff","#fde047");drawWipe(lyrNxt,nl,-1,"#e2e8f0","#fde047");}else{drawWipe(lyrNxt,nxtS,-1,"#ffffff","#fde047");drawWipe(lyrCur,nl,-1,"#e2e8f0","#fde047");}lyrSubNext.textContent="";}
     else{isInst=true;lyrCur.style.textAlign="left";lyrNxt.style.textAlign="right";if(nxtT!==null){var rem=nxtT-lt;lyrCur._lineRef=null;lyrCur.style.color="#38bdf8";lyrCur.textContent=((ne.length>0&&lt<ne.at(0).time)?"♪ イントロ":"♪ 間奏")+"（残り "+Math.max(1,Math.ceil(rem))+"秒）";lyrSubNext.textContent=(rem<=3.2)?(rem<=1?"●":(rem<=2?"● ●":"● ● ●")):"";drawWipe(lyrNxt,(nxtS&&rem<=3)?nxtS:null,-1,"#ffffff","#fde047");}else{lyrCur._lineRef=null;lyrCur.textContent="♪ アウトロ";lyrNxt._lineRef=null;lyrNxt.textContent="";lyrSubNext.textContent="";}}
   }
+  var curPart=0;if(lyricsData&&lyricsData.length){for(var pi=0;pi<lyricsData.length;pi++){if(lyricsData[pi].time<=t&&!lyricsData[pi].empty)curPart=lyricsData[pi].part||0;else if(lyricsData[pi].time>t)break;}}
+
   var singOk=(!isInst&&isSingableTime(t)),stepIdx=Math.floor(t/preStep),rawRef=(!isInst&&singOk&&stepIdx<preGuide.length)?preGuide.at(stepIdx):null;
   var sMidis=new Array();SLOTS.forEach(function(p){var inf=players[p];if(inf&&(now-(inf.localTs||inf.ts))<800&&inf.midi!==null)sMidis.push(inf.midi);});
   if(!isInst&&singOk&&rawRef===null&&sMidis.length>0){rawRef=(sMidis.reduce(function(a,b){return a+b;},0)/sMidis.length)-keyShift;if(stepIdx<preGuide.length)preGuide[stepIdx]=rawRef;}
@@ -390,9 +475,9 @@ function tickTv(){
         st.joined=true;
         if(singOk){
           var br2=bestRef(stepIdx,inf.midi);var er=(br2!==null)?br2:((refM!==null)?refM:inf.midi);
-          st.frames++;if(inf.rms)st.rmsList.push(inf.rms);
+          var pWt=1.0;if(curPart===1){pWt=(p==="1P"||p==="MIC1")?1.0:0.45;}else if(curPart===2){pWt=(p==="2P"||p==="MIC2")?1.0:0.45;}st.frames+=pWt;if(inf.rms)st.rmsList.push(inf.rms);
           var df=signedDiff(er,inf.midi),ad=Math.abs(df);
-          var maxAd=isVocalTrack?2.4:2.6;if(ad<=maxAd)st.pitchSum+=Math.max(0.15,1-(ad/maxAd)*0.85);
+          var maxAd=isVocalTrack?2.4:2.6;if(ad<=maxAd)st.pitchSum+=Math.max(0.15,1-(ad/maxAd)*0.85)*pWt;
           if(st.diffs.length>0&&Math.abs(df-st.diffs.at(st.diffs.length-1))<0.22&&ad<1.1)st.stable++;
           if(onset)st.rhyHit++;
           if(st.vibCd>0)st.vibCd--;if(st.kobCd>0)st.kobCd--;if(st.fallCd>0)st.fallCd--;
@@ -472,7 +557,13 @@ function showResult(){
     return{p:p,col:COLORS[p],sc:d?d.total:85.0,d:det};
   }).sort(function(a,b){return b.sc-a.sc;});
   if(!res.length)res.push({p:"1P",col:"#38bdf8",sc:85.71,d:{pPct:84,sPct:82,ePct:80,rPct:85,lPct:83,vib:1,sha:2,kob:0,fall:0,bonus:0.71,baseTotal:85.0}});
-  if(window.renderDeluxeResult)window.renderDeluxeResult(res);
+var duetSync=null;
+  if(res.length>=2){
+    var pA=res[0].p,pB=res[1].p,trA=userTrack[pA]||{},trB=userTrack[pB]||{},same=0,both=0;
+    Object.keys(trA).forEach(function(k){if(trB[k]){both++;if(Math.abs(trA[k].m-trB[k].m)<=1.5)same++;}});
+    if(both>=10)duetSync=Math.min(100,Math.round((same/both)*100+15));
+  }
+  if(window.renderDeluxeResult)window.renderDeluxeResult(res,{id:tvRawId,title:tvTitle.textContent,artist:tvArtist.textContent,duetSync:duetSync});
   sendWS({type:"UI_SYNC",action:"RESULT_OPEN"});
 }
 async function startFinalScoringSequence(){
