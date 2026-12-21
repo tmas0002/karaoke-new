@@ -393,6 +393,113 @@ app.delete("/api/queue", (req, res) => {
   res.json({ ok: true });
 });
 
+const DATA_DIR = path.join(__dirname, "data");
+try { if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true }); } catch (e) {}
+const SCORES_FILE = path.join(DATA_DIR, "scores.json");
+
+function loadScoresData() {
+  try {
+    if (fs.existsSync(SCORES_FILE)) {
+      const d = JSON.parse(fs.readFileSync(SCORES_FILE, "utf8"));
+      if (d && Array.isArray(d.history)) return d;
+    }
+  } catch (e) {}
+  return { history: [] };
+}
+
+function saveScoresData(d) {
+  try { fs.writeFileSync(SCORES_FILE, JSON.stringify(d, null, 2), "utf8"); } catch (e) {}
+}
+
+function getTodayStr() {
+  const now = new Date(Date.now() + 9 * 3600 * 1000);
+  return now.toISOString().slice(0, 10);
+}
+
+app.get("/api/scores", (req, res) => {
+  const db = loadScoresData();
+  const today = getTodayStr();
+  const songMap = {};
+  const todayList = [];
+  const playerAgg = {};
+
+  db.history.forEach(item => {
+    const sid = item.songId || item.title;
+    if (!songMap[sid]) songMap[sid] = { songId: item.songId, title: item.title, artist: item.artist, top: [] };
+    songMap[sid].top.push(item);
+
+    if (item.date === today) {
+      todayList.push(item);
+      const pl = item.player || "1P";
+      if (!playerAgg[pl]) playerAgg[pl] = { player: pl, count: 0, sum: 0, max: 0 };
+      playerAgg[pl].count++;
+      playerAgg[pl].sum += Number(item.score) || 0;
+      if ((Number(item.score) || 0) > playerAgg[pl].max) playerAgg[pl].max = Number(item.score) || 0;
+    }
+  });
+
+  Object.values(songMap).forEach(s => {
+    s.top.sort((a, b) => b.score - a.score);
+    s.top = s.top.slice(0, 3);
+  });
+
+  todayList.sort((a, b) => b.score - a.score);
+  const todayPlayers = Object.values(playerAgg).map(p => ({
+    player: p.player,
+    count: p.count,
+    avg: Math.round((p.sum / Math.max(1, p.count)) * 1000) / 1000,
+    max: p.max
+  })).sort((a, b) => b.max - a.max);
+
+  res.json({
+    songRankings: Object.values(songMap).sort((a, b) => (b.top[0]?.ts || 0) - (a.top[0]?.ts || 0)).slice(0, 50),
+    todayTop: todayList.slice(0, 20),
+    todayPlayers,
+    recent: db.history.slice().reverse().slice(0, 50)
+  });
+});
+
+app.post("/api/scores", (req, res) => {
+  const { songId, title, artist, results } = req.body || {};
+  if (!Array.isArray(results) || !results.length) return res.status(400).json({ error: "No results" });
+  const db = loadScoresData();
+  const today = getTodayStr();
+  const sid = songId || title || "unknown";
+
+  const prevSongBest = db.history.filter(x => (x.songId || x.title) === sid).reduce((m, x) => Math.max(m, Number(x.score) || 0), 0);
+  const prevTodayBest = db.history.filter(x => x.date === today).reduce((m, x) => Math.max(m, Number(x.score) || 0), 0);
+
+  let curSongBest = prevSongBest;
+  let curTodayBest = prevTodayBest;
+  const badges = {};
+
+  results.forEach(r => {
+    const sc = Math.round((Number(r.sc) || 0) * 1000) / 1000;
+    const pl = String(r.p || "1P");
+    const isAllTimeBest = sc > 0 && sc > curSongBest;
+    const isTodayBest = sc > 0 && sc > curTodayBest;
+    if (isAllTimeBest) curSongBest = sc;
+    if (isTodayBest) curTodayBest = sc;
+    badges[pl] = { isAllTimeBest, isTodayBest, prevSongBest };
+
+    db.history.push({
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+      ts: Date.now(),
+      date: today,
+      songId: songId || "",
+      title: title || "無題",
+      artist: artist || "",
+      player: pl,
+      score: sc,
+      detail: r.d || {}
+    });
+  });
+
+  if (db.history.length > 1000) db.history = db.history.slice(-1000);
+  saveScoresData(db);
+  res.json({ ok: true, badges });
+});
+
 app.post("/api/next", (req, res) => {
   playNext();
   res.json({ ok: true });

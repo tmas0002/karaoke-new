@@ -30,7 +30,7 @@ function drawRadar(cv,d,col){
   ctx.font="bold 11px sans-serif";ctx.fillStyle="#e2e8f0";ctx.textAlign="center";ctx.textBaseline="middle";
   for(var i=0;i<5;i++){var a=-Math.PI/2+(Math.PI*2/5)*i;ctx.fillText(lbls.at(i),cx+Math.cos(a)*(R+18),cy+Math.sin(a)*(R+18));}
 }
-window.renderDeluxeResult=function(res){
+window.renderDeluxeResult=function(res,meta){
   var old=document.getElementById("kResOv");if(old)old.remove();
   var top=res.at(0),hi=(top.sc>=85);
   var ov=document.createElement("div");ov.id="kResOv";
@@ -59,7 +59,7 @@ window.renderDeluxeResult=function(res){
 
     var left=document.createElement("div");bx.appendChild(left);
     var tr=document.createElement("div");tr.style.cssText="display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid rgba(255,255,255,0.12);padding-bottom:6px;margin-bottom:8px;";left.appendChild(tr);
-    var rk=document.createElement("span");rk.style.cssText="font-weight:900;font-size:20px;color:"+r.col+";";rk.textContent=(idx===0?"👑 1位  ":(idx+1)+"位  ")+r.p;tr.appendChild(rk);
+    var rkWrap=document.createElement("div");rkWrap.style.cssText="display:flex;align-items:center;gap:8px;flex-wrap:wrap;";tr.appendChild(rkWrap);var rk=document.createElement("span");rk.style.cssText="font-weight:900;font-size:20px;color:"+r.col+";";rk.textContent=(idx===0?"👑 1位  ":(idx+1)+"位  ")+r.p;rkWrap.appendChild(rk);var bdBox=document.createElement("span");bdBox.setAttribute("data-badge-player",r.p);bdBox.style.cssText="display:inline-flex;gap:5px;flex-wrap:wrap;";rkWrap.appendChild(bdBox);
     var scEl=document.createElement("span");scEl.style.cssText="font-weight:900;font-size:36px;color:#fde047;text-shadow:0 0 14px rgba(253,224,71,0.5);";scEl.textContent="0.000 点";tr.appendChild(scEl);
 
     var stT=Date.now(),dur=1100;
@@ -85,7 +85,7 @@ window.renderDeluxeResult=function(res){
     drawRadar(rcv,r.d,r.col);
   });
 
-  var adv=document.createElement("div");adv.style.cssText="margin-top:6px;font-size:15px;color:#38bdf8;font-weight:bold;";
+  if(meta&&typeof meta.duetSync==="number"){var dBox=document.createElement("div");dBox.style.cssText="margin:6px auto 4px;padding:7px 18px;border-radius:999px;background:linear-gradient(90deg,rgba(56,189,248,0.22),rgba(244,114,182,0.22));border:1.5px solid #f472b6;color:#fbcfe8;font-size:15px;font-weight:900;display:inline-block;";dBox.textContent="💞 デュエット相性度: "+meta.duetSync+"%（2人のハーモニーシンクロ率）";card.appendChild(dBox);} var adv=document.createElement("div");adv.style.cssText="margin-top:6px;font-size:15px;color:#38bdf8;font-weight:bold;";
   adv.textContent=top.sc>=95?"🏆 圧巻のパーフェクト級！素晴らしい歌声です！":(top.sc>=90?"🌟 90点突破おめでとう！高水準の仕上がりです！":"ナイス歌唱！次は90点超えを目指そう！");
   card.appendChild(adv);
 
@@ -94,6 +94,18 @@ window.renderDeluxeResult=function(res){
   btn.textContent="次の曲へ（あと "+sec+"秒で自動終了）";card.appendChild(btn);
   btn.onclick=function(){if(window.closeResultAndNext)window.closeResultAndNext();};
 
+try{
+    var sMeta=meta||window._lastResultSong||{};
+    fetch("/api/scores",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({songId:sMeta.id||"",title:sMeta.title||"",artist:sMeta.artist||"",results:res})}).then(function(r){return r.json();}).then(function(d){
+      if(!d||!d.badges)return;
+      Object.keys(d.badges).forEach(function(pl){
+        var bInfo=d.badges[pl],box=card.querySelector('[data-badge-player="'+pl+'"]');
+        if(!box)return;
+        if(bInfo.isAllTimeBest){var b1=document.createElement("span");b1.style.cssText="background:linear-gradient(90deg,#ef4444,#f59e0b);color:#fff;font-size:11px;font-weight:900;padding:2px 9px;border-radius:999px;box-shadow:0 0 10px rgba(245,158,11,0.7);";b1.textContent="🎉 歴代1位更新！";box.appendChild(b1);}
+        if(bInfo.isTodayBest){var b2=document.createElement("span");b2.style.cssText="background:linear-gradient(90deg,#0284c7,#38bdf8);color:#fff;font-size:11px;font-weight:900;padding:2px 9px;border-radius:999px;box-shadow:0 0 10px rgba(56,189,248,0.7);";b2.textContent="👑 本日第1位！";box.appendChild(b2);}
+      });
+    }).catch(function(){});
+  }catch(e){}
   playFanfare(hi);
   autoT=setInterval(function(){sec--;if(sec<=0){if(window.closeResultAndNext)window.closeResultAndNext();}else btn.textContent="次の曲へ（あと "+sec+"秒で自動終了）";},1000);
 };
