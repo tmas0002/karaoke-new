@@ -68,9 +68,9 @@ var bVolUp=makeBigBtn("🔊","音量を上げる (+10)","linear-gradient(180deg,
 var sysCard=el("div","background:rgba(24,24,27,0.95);border:2px solid #52525b;border-radius:16px;padding:16px;margin-bottom:16px;",null,root);
 el("div","font-size:15px;font-weight:900;color:#e2e8f0;margin-bottom:12px;","⚙️ 採点・解析・テストモニター設定",sysCard);
 var sysGrid=el("div","display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:12px;",null,sysCard);
-var curScoring=true,curSynth=false,curVol=100,curKey=0,isSeeking=false;
+var curScoring=true,curSynth="auto",curVol=100,curKey=0,isSeeking=false;
 var bAdminScore=makeBigBtn("🎤","精密採点機能: ON","linear-gradient(180deg,#422006,#18181b)","#fde047","#fde047",sysGrid);
-var bVoc=makeBigBtn("🤖","ボカロ解析: OFF","linear-gradient(180deg,#18181b,#09090b)","#64748b","#cbd5e1",sysGrid);
+var bVoc=makeBigBtn("🧬","解析エンジン: 自動","linear-gradient(180deg,#134e4a,#18181b)","#2dd4bf","#99f6e4",sysGrid);
 // マイクテストモニター専用バー
 var admMicMon=false,admMicVol=0.85,admRtcPeers={},admRtcAudios={};
 var admPcmCtx=null,admPcmNode=null,admPcmRings={},admPcmPrimed={},admActiveWiredMics={};
@@ -199,7 +199,7 @@ bKeyUp.onclick=function(){sendWS({type:"CONTROL",keyShift:curKey+1});};
 bVolDown.onclick=function(){sendWS({type:"CONTROL",volume:Math.max(0,curVol-10)});};
 bVolUp.onclick=function(){sendWS({type:"CONTROL",volume:Math.min(100,curVol+10)});};
 bAdminScore.onclick=function(){sendWS({type:"CONTROL",scoring:!curScoring});};
-function syncVocUI(){var lb=bVoc.querySelectorAll("span").item(1);if(lb)lb.textContent="ボカロ解析: "+(curSynth?"ON":"OFF");bVoc.style.borderColor=curSynth?"#e879f9":"#64748b";bVoc.style.background=curSynth?"linear-gradient(180deg,#581c87,#18181b)":"linear-gradient(180deg,#18181b,#09090b)";bVoc.style.color=curSynth?"#f5d0fe":"#cbd5e1";}bVoc.onclick=function(){curSynth=!curSynth;syncVocUI();sendWS({type:"CONTROL",cmd:"SET_SYNTH",value:curSynth});};
+function normSynth(v){return(v===true||v==="vocaloid")?"vocaloid":((v===false||v==="normal")?"normal":"auto");}function syncVocUI(){var m=normSynth(curSynth),lb=bVoc.querySelectorAll("span").item(1);if(m==="vocaloid"){if(lb)lb.textContent="解析: ボカロ高音域";bVoc.style.borderColor="#e879f9";bVoc.style.background="linear-gradient(180deg,#581c87,#18181b)";bVoc.style.color="#f5d0fe";}else if(m==="normal"){if(lb)lb.textContent="解析: 通常ボーカル";bVoc.style.borderColor="#38bdf8";bVoc.style.background="linear-gradient(180deg,#0c4a6e,#18181b)";bVoc.style.color="#bae6fd";}else{if(lb)lb.textContent="解析エンジン: 自動";bVoc.style.borderColor="#2dd4bf";bVoc.style.background="linear-gradient(180deg,#134e4a,#18181b)";bVoc.style.color="#99f6e4";}}bVoc.onclick=function(){var m=normSynth(curSynth);curSynth=(m==="auto")?"normal":((m==="normal")?"vocaloid":"auto");syncVocUI();sendWS({type:"CONTROL",cmd:"SET_SYNTH",value:curSynth});};
 bClear.onclick=function(){if(confirm("すべての予約を削除しますか？"))fetch("/api/queue",{method:"DELETE"});};
 
 function renderQueue(q){
@@ -244,7 +244,7 @@ function connectWS(){
       bVoc.style.borderColor=curSynth?"#4ade80":"#64748b";
       bVoc.style.color=curSynth?"#4ade80":"#cbd5e1";
     }else if(d.type==="STATE"){
-      if(typeof d.synthVocal==="boolean"){curSynth=d.synthVocal;syncVocUI();}if(typeof d.scoringEnabled==="boolean"){
+      if(typeof d.synthVocal==="boolean"||typeof d.synthVocal==="string"){curSynth=normSynth(d.synthVocal);syncVocUI();}if(typeof d.scoringEnabled==="boolean"){
         curScoring=d.scoringEnabled;
         bAdminScore.children.item(1).textContent="精密採点機能: "+(curScoring?"ON":"OFF");
         bAdminScore.style.borderColor=curScoring?"#fde047":"#71717a";
