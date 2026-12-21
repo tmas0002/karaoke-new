@@ -1,6 +1,6 @@
 # 🎤 Jellyfin Karaoke Pro (`karaoke-new`)
 
-![Node.js](https://shields.io) ![Docker](https://shields.io) ![Jellyfin](https://shields.io) ![WebRTC](https://shields.io)
+![Node.js](https://img.shields.io/badge/Node.js-20%2B-339933?logo=nodedotjs&logoColor=white) ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white) ![Jellyfin](https://img.shields.io/badge/Jellyfin-Integration-00A4DC?logo=jellyfin&logoColor=white) ![WebRTC](https://img.shields.io/badge/WebRTC-7_Mic_Sync-f59e0b?logo=webrtc&logoColor=white)
 
 > **Jellyfin と連携して動作する、自宅用・本格精密採点カラオケシステムです。**
 > TV画面・スマホリモコン（スマモク）・管理画面に加え、別リポジトリの **[karaoke-mic-sender](https://github.com/tmas0002/karaoke-mic-sender)**（Raspberry Pi 有線マイク専用機）とリアルタイムに連携します。
