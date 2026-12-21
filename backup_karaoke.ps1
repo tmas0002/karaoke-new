@@ -1,5 +1,5 @@
-$src = "%~dp0"
-$dst = "../karaoke-backup"
+$src = $PSScriptRoot
+$dst = Join-Path (Split-Path $PSScriptRoot -Parent) "karaoke-backup"
 New-Item -ItemType Directory -Path $dst -Force | Out-Null
 $ts = Get-Date -Format "yyyyMMdd_HHmm"
 $zip = "$dst\karaoke-new_$ts.zip"
