@@ -1,7 +1,7 @@
 # 🎤 Jellyfin Karaoke Pro (`karaoke-new`)
 
 <p>
-  <img src="https://img.shields.io/badge/Node.js-20%2B-339933?logo=nodedotjs&logoColor=white" alt="Node.js">   <img src="https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white" alt="Docker">   <img src="https://img.shields.io/badge/Jellyfin-Integration-00A4DC?logo=jellyfin&logoColor=white" alt="Jellyfin">   <img src="https://img.shields.io/badge/WebRTC-7_Mic_Sync-f59e0b?logo=webrtc&logoColor=white" alt="WebRTC">
+  <a href="#-主な機能"><img src="https://img.shields.io/badge/Node.js-20%2B-339933?logo=nodedotjs&logoColor=white" alt="Node.js"></a>   <a href="#起動方法詳細構築ガイド"><img src="https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white" alt="Docker"></a>   <a href="#-カラオケシステム全体配線接続図"><img src="https://img.shields.io/badge/Jellyfin-Integration-00A4DC?logo=jellyfin&logoColor=white" alt="Jellyfin"></a>   <a href="#-主な機能"><img src="https://img.shields.io/badge/WebRTC-7_Mic_Sync-f59e0b?logo=webrtc&logoColor=white" alt="WebRTC"></a>
 </p>
 
 > **Jellyfin と連携して動作する、自宅用・本格精密採点カラオケシステムです。**
