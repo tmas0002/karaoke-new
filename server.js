@@ -334,13 +334,13 @@ function applySongOptions(song) {
   if (!song) {
     state.keyShift = 0;
     state.scoringEnabled = true;
-    state.synthVocal = false;
+    state.synthVocal = "auto";
     state.guideVisible = true;
     return;
   }
   state.keyShift = (typeof song.keyShift === "number") ? song.keyShift : 0;
   state.scoringEnabled = (typeof song.scoring === "boolean") ? song.scoring : true;
-  state.synthVocal = (typeof song.synthVocal === "boolean") ? song.synthVocal : false;
+  state.synthVocal = (song.synthVocal === true) ? "vocaloid" : ((song.synthVocal === false || !song.synthVocal) ? "auto" : song.synthVocal);
   state.guideVisible = (typeof song.guideVisible === "boolean") ? song.guideVisible : true;
 }
 
@@ -409,7 +409,7 @@ wss.on("connection", (ws, req) => { try { ws.send(JSON.stringify({ type: "MIC_TE
         if (typeof d.volume === "number") state.volume = d.volume;
         if (typeof d.keyShift === "number") state.keyShift = d.keyShift;
         if (typeof d.scoring === "boolean") state.scoringEnabled = d.scoring; if (typeof d.guideVisible === "boolean") state.guideVisible = d.guideVisible; if (typeof d.micEnabled === "boolean") state.micEnabled = d.micEnabled; if (typeof d.micVolume === "number") state.micVolume = d.micVolume;
-        if (d.cmd === "SET_SYNTH") state.synthVocal = !!d.value; if (d.cmd) broadcast({ type: "CMD", cmd: d.cmd, time: d.time, value: d.value });
+        if (d.cmd === "SET_SYNTH") { var nv = (d.value === true) ? "vocaloid" : ((d.value === false) ? "normal" : (d.value || "auto")); state.synthVocal = nv; if (state.currentSong) state.currentSong.synthVocal = nv; } if (d.cmd) broadcast({ type: "CMD", cmd: d.cmd, time: d.time, value: d.value });
         broadcastState();
       } else if (["UI_SYNC", "TIME_UPDATE", "PCM_AUDIO", "PCM_AUDIO", "RTC_REQ", "RTC_OFFER", "RTC_ANSWER", "RTC_ICE", "RTC_STOP", "ADM_REQ", "ADM_OFFER", "ADM_ANSWER", "ADM_ICE", "ADM_STOP", "MIC_TEST_MONITOR"].includes(d.type)) { if (d.type === "MIC_TEST_MONITOR") micTestMonitorActive = !!d.enabled;
         broadcast(d);

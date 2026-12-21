@@ -130,7 +130,7 @@ var cRestart=el("button",hBtn,"⏮ 頭出し",r1),cPause=el("button",hBtn,"⏯ �
 
 var r2=el("div","display:flex;gap:6px;align-items:center;",null,dock);
 var slotBtn=el("button","padding:10px 12px;border-radius:10px;border:2px solid #38bdf8;background:#09090b;color:#38bdf8;font-weight:900;font-size:14px;cursor:pointer;",curP,r2);
-var appGuide=true,bScoreMain=el("button","padding:10px 8px;border-radius:10px;border:2px solid #fde047;background:#18181b;color:#fde047;font-weight:900;font-size:11px;cursor:pointer;white-space:nowrap;","🎤 採点: ON",r2);var bGuideMain=el("button","padding:10px 8px;border-radius:10px;border:2px solid #38bdf8;background:#18181b;color:#38bdf8;font-weight:900;font-size:11px;cursor:pointer;white-space:nowrap;","🎼 バー: ON",r2);bGuideMain.onclick=function(){sendWS({type:"CONTROL",guideVisible:!appGuide});};
+var appGuide=true,appSynthMode="auto",bScoreMain=el("button","padding:10px 7px;border-radius:10px;border:2px solid #fde047;background:#18181b;color:#fde047;font-weight:900;font-size:11px;cursor:pointer;white-space:nowrap;","🎤 採点: ON",r2);var bGuideMain=el("button","padding:10px 7px;border-radius:10px;border:2px solid #38bdf8;background:#18181b;color:#38bdf8;font-weight:900;font-size:11px;cursor:pointer;white-space:nowrap;","🎼 バー: ON",r2);var bSynthMain=el("button","padding:10px 7px;border-radius:10px;border:2px solid #2dd4bf;background:#134e4a;color:#99f6e4;font-weight:900;font-size:11px;cursor:pointer;white-space:nowrap;","🧬 解析: 自動",r2);function cycleAppSynth(){var nxt=(appSynthMode==="auto")?"normal":((appSynthMode==="normal")?"vocaloid":"auto");sendWS({type:"CONTROL",cmd:"SET_SYNTH",value:nxt});}function syncAppSynthUI(v){appSynthMode=(v===true||v==="vocaloid")?"vocaloid":((v===false||v==="normal")?"normal":"auto");if(appSynthMode==="vocaloid"){bSynthMain.textContent="🧬 解析: ボカロ";bSynthMain.style.borderColor="#e879f9";bSynthMain.style.background="#581c87";bSynthMain.style.color="#f5d0fe";}else if(appSynthMode==="normal"){bSynthMain.textContent="🧬 解析: 通常";bSynthMain.style.borderColor="#38bdf8";bSynthMain.style.background="#0c4a6e";bSynthMain.style.color="#bae6fd";}else{bSynthMain.textContent="🧬 解析: 自動";bSynthMain.style.borderColor="#2dd4bf";bSynthMain.style.background="#134e4a";bSynthMain.style.color="#99f6e4";}if(typeof bTvVoc!=="undefined"&&bTvVoc)bTvVoc.textContent="🧬 解析モード: "+(appSynthMode==="vocaloid"?"ボカロ高音域":(appSynthMode==="normal"?"通常ボーカル":"自動"));}bSynthMain.onclick=cycleAppSynth;bGuideMain.onclick=function(){sendWS({type:"CONTROL",guideVisible:!appGuide});};
 bScoreMain.onclick=function(){sendWS({type:"CONTROL",scoring:!appScoring});};
 var micBtn=el("button","flex:1;padding:11px;border-radius:10px;border:2px solid #fca5a5;background:linear-gradient(180deg,#ef4444,#991b1b);color:#fff;font-weight:900;font-size:14px;cursor:pointer;","🎤 "+curP+" 歌唱スタート",r2);
 
@@ -141,7 +141,7 @@ function connectWS(){var proto=location.protocol==="https:"?"wss:":"ws:";ws=new 
         
     if(d.type==="ADM_ANSWER"&&d.player===curP&&admRtcPc){admRtcPc.setRemoteDescription(new RTCSessionDescription(d.answer)).catch(function(){});}
     if(d.type==="ADM_ICE"&&d.target==="PHONE"&&d.player===curP&&admRtcPc&&d.candidate){admRtcPc.addIceCandidate(new RTCIceCandidate(d.candidate)).catch(function(){});}
-    if(d.type==="RTC_ANSWER"&&d.player===curP&&rtcPc){rtcPc.setRemoteDescription(new RTCSessionDescription(d.answer)).catch(function(){});}if(d.type==="RTC_ICE"&&d.target==="PHONE"&&d.player===curP&&rtcPc&&d.candidate){rtcPc.addIceCandidate(new RTCIceCandidate(d.candidate)).catch(function(){});}if(d.type==="UI_SYNC"){if(d.action==="RESULT_OPEN")resBanner.style.display="flex";if(d.action==="RESULT_CLOSE")resBanner.style.display="none";}if(d.type==="TIME_SYNC"&&d.playTime){appCurSec=d.playTime.current||0;}if(d.type==="SYNTH_SYNC"){appSynth=!!d.isSynth;bTvVoc.textContent="🤖 ボカロ解析モード: "+(appSynth?"ON":"OFF");}if(d.type==="FORCE_LOGOUT"){location.reload();return;}if(d.type==="STATE"){if(typeof d.scoringEnabled==="boolean"){appScoring=d.scoringEnabled;bScoreMain.textContent="🎤 採点: "+(appScoring?"ON":"OFF");bScoreMain.style.borderColor=appScoring?"#fde047":"#71717a";bScoreMain.style.color=appScoring?"#fde047":"#a8a29e";}if(typeof d.guideVisible==="boolean"){appGuide=d.guideVisible;bGuideMain.textContent="🎼 バー: "+(appGuide?"ON":"OFF");bGuideMain.style.borderColor=appGuide?"#38bdf8":"#71717a";bGuideMain.style.color=appGuide?"#38bdf8":"#a8a29e";}if(typeof d.micEnabled==="boolean"){appMicEnabled=d.micEnabled;bAppMicOut.textContent="🧪 テスト出力: "+(appMicEnabled?"ON":"OFF");bAppMicOut.style.background=appMicEnabled?"#14532d":"#27272a";}if(typeof d.micVolume==="number"){appMicVol=d.micVolume;micVolSl.value=appMicVol;micVolLbl.textContent="🧪 テスト出力音量: "+appMicVol+"%";}if(typeof d.volume==="number"){curVol=d.volume;vVal.textContent=curVol;}keyShift=d.keyShift||0;kVal.textContent=keyShift===0?"±0":(keyShift>0?"+"+keyShift:""+keyShift);ledCur.textContent=d.currentSong?("♪ 演奏中: "+d.currentSong.title):"♪ 演奏中: 待機中";var qArr=d.queue||new Array();ledNxt.textContent=qArr.length?("次: "+qArr.at(0).title):"次: なし";tQueue.children.item(1).textContent="予約: "+qArr.length+"曲";renderQueue(d.currentSong,qArr);}};ws.onclose=function(){setTimeout(connectWS,1000);};}
+    if(d.type==="RTC_ANSWER"&&d.player===curP&&rtcPc){rtcPc.setRemoteDescription(new RTCSessionDescription(d.answer)).catch(function(){});}if(d.type==="RTC_ICE"&&d.target==="PHONE"&&d.player===curP&&rtcPc&&d.candidate){rtcPc.addIceCandidate(new RTCIceCandidate(d.candidate)).catch(function(){});}if(d.type==="UI_SYNC"){if(d.action==="RESULT_OPEN")resBanner.style.display="flex";if(d.action==="RESULT_CLOSE")resBanner.style.display="none";}if(d.type==="TIME_SYNC"&&d.playTime){appCurSec=d.playTime.current||0;}if(d.type==="SYNTH_SYNC"){appSynth=!!d.isSynth;bTvVoc.textContent="🤖 ボカロ解析モード: "+(appSynth?"ON":"OFF");}if(d.type==="FORCE_LOGOUT"){location.reload();return;}if(d.type==="STATE"){if(typeof d.scoringEnabled==="boolean"){appScoring=d.scoringEnabled;bScoreMain.textContent="🎤 採点: "+(appScoring?"ON":"OFF");bScoreMain.style.borderColor=appScoring?"#fde047":"#71717a";bScoreMain.style.color=appScoring?"#fde047":"#a8a29e";}if(typeof d.synthVocal==="boolean"||typeof d.synthVocal==="string"){syncAppSynthUI(d.synthVocal);}if(typeof d.guideVisible==="boolean"){appGuide=d.guideVisible;bGuideMain.textContent="🎼 バー: "+(appGuide?"ON":"OFF");bGuideMain.style.borderColor=appGuide?"#38bdf8":"#71717a";bGuideMain.style.color=appGuide?"#38bdf8":"#a8a29e";}if(typeof d.micEnabled==="boolean"){appMicEnabled=d.micEnabled;bAppMicOut.textContent="🧪 テスト出力: "+(appMicEnabled?"ON":"OFF");bAppMicOut.style.background=appMicEnabled?"#14532d":"#27272a";}if(typeof d.micVolume==="number"){appMicVol=d.micVolume;micVolSl.value=appMicVol;micVolLbl.textContent="🧪 テスト出力音量: "+appMicVol+"%";}if(typeof d.volume==="number"){curVol=d.volume;vVal.textContent=curVol;}keyShift=d.keyShift||0;kVal.textContent=keyShift===0?"±0":(keyShift>0?"+"+keyShift:""+keyShift);ledCur.textContent=d.currentSong?("♪ 演奏中: "+d.currentSong.title):"♪ 演奏中: 待機中";var qArr=d.queue||new Array();ledNxt.textContent=qArr.length?("次: "+qArr.at(0).title):"次: なし";tQueue.children.item(1).textContent="予約: "+qArr.length+"曲";renderQueue(d.currentSong,qArr);}};ws.onclose=function(){setTimeout(connectWS,1000);};}
 connectWS();function sendWS(o){if(ws&&ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify(o));}
 var detailModal=el("div","display:none;position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,0.88);backdrop-filter:blur(5px);align-items:center;justify-content:center;padding:12px;overflow-y:auto;",null,document.body);
 var dmBox=el("div","width:100%;max-width:460px;max-height:92vh;overflow-y:auto;background:linear-gradient(180deg,#1e293b,#0f172a);border:2px solid #f59e0b;border-radius:18px;padding:16px;color:#fff;",null,detailModal);
@@ -201,16 +201,24 @@ micBtn.onclick=function(){if(active)stopMic();else startMic();};
 var echoBuf=new Float32Array(24000),echoIdx=0;
 function detectPitchYIN(buf,sr,prevMidi){
   var N=buf.length,rms=0;for(var i=0;i<N;i++){var v=buf.at(i);rms+=v*v;}rms=Math.sqrt(rms/N);
-  var gateThresh=(prevMidi!==null)?0.00025:0.00065;if(rms<gateThresh)return{freq:-1,rms:rms};
+  var gateThresh=(prevMidi!==null)?0.0058:0.0088;if(rms<gateThresh)return{freq:-1,rms:rms};
   var half=Math.floor(N/2),yin=new Float32Array(half);
-  for(var tau=1;tau<half;tau++){var sum=0;for(var i=0;i<half;i++){var d=buf.at(i)-buf.at(i+tau);sum+=d*d;}yin.fill(sum,tau,tau+1);}
-  yin.fill(1,0,1);var runSum=0;
-  for(var tau=1;tau<half;tau++){var yv=yin.at(tau);runSum+=yv;yin.fill(yv*tau/runSum,tau,tau+1);}
-  var minTau=Math.floor(sr/2400),maxTau=Math.min(half-1,Math.floor(sr/65)),tauEst=-1;
-  for(var tau=minTau;tau<maxTau;tau++){if(yin.at(tau)<0.48){while(tau+1<maxTau&&yin.at(tau+1)<yin.at(tau))tau++;tauEst=tau;break;}}
-  if(tauEst===-1){var minVal=1;for(var tau=minTau;tau<maxTau;tau++){if(yin.at(tau)<minVal){minVal=yin.at(tau);tauEst=tau;}}if(minVal>0.78)return{freq:-1,rms:rms};}
-  var betterTau=tauEst;if(tauEst>0&&tauEst<half-1){var s0=yin.at(tauEst-1),s1=yin.at(tauEst),s2=yin.at(tauEst+1),denom=2*(2*s1-s2-s0);if(denom!==0)betterTau=tauEst+(s2-s0)/denom;}
-  var freq=sr/betterTau;if(prevMidi!==null&&freq>0){var m=69+12*Math.log2(freq/440);if(Math.abs((m-12)-prevMidi)<1.8)freq=freq/2;else if(Math.abs((m+12)-prevMidi)<1.8)freq=freq*2;}
+  for(var tau=1;tau<half;tau++){var sum=0;for(var i=0;i<half;i++){var d=buf.at(i)-buf.at(i+tau);sum+=d*d;}yin[tau]=sum;}
+  yin[0]=1;var runSum=0;
+  for(var tau=1;tau<half;tau++){runSum+=yin[tau];yin[tau]=runSum>0?(yin[tau]*tau/runSum):1;}
+  var minTau=Math.max(2,Math.floor(sr/1150)),maxTau=Math.min(half-2,Math.floor(sr/95)),tauEst=-1;
+  for(var tau=minTau;tau<maxTau;tau++){
+    if(yin[tau]<0.21){
+      while(tau+1<maxTau&&yin[tau+1]<yin[tau])tau++;
+      tauEst=tau;break;
+    }
+  }
+  if(tauEst===-1)return{freq:-1,rms:rms};
+  var betterTau=tauEst;
+  if(tauEst>0&&tauEst<half-1){var s0=yin[tauEst-1],s1=yin[tauEst],s2=yin[tauEst+1],denom=2*(2*s1-s2-s0);if(denom!==0)betterTau=tauEst+(s2-s0)/denom;}
+  var freq=sr/betterTau;
+  if(freq<95||freq>1150)return{freq:-1,rms:rms};
+  if(prevMidi!==null&&freq>0){var m=69+12*Math.log2(freq/440);if(Math.abs((m-12)-prevMidi)<1.5)freq=freq/2;else if(Math.abs((m+12)-prevMidi)<1.5)freq=freq*2;}
   return{freq:freq,rms:rms};
 }
 var lastValidMidi=null,lastValidTs=0,lastSentTs=0,midiHist=new Array();
@@ -227,7 +235,7 @@ function processAudioFrame(buf,sr){
     var sorted=midiHist.slice().sort(function(a,b){return a-b;}),med=sorted.at(Math.floor(sorted.length/2));
     if(lastValidMidi!==null&&(now-lastValidTs)<280){var diff=med-lastValidMidi;rawMidi=Math.abs(diff)<0.25?lastValidMidi:(lastValidMidi*0.3+med*0.7);}else rawMidi=med;
     lastValidMidi=rawMidi;lastValidTs=now;
-  }else if(lastValidMidi!==null&&(now-lastValidTs)<500&&r.rms>0.0004){rawMidi=lastValidMidi;}else if((now-lastValidTs)>=280){midiHist=new Array();}
+  }else if(lastValidMidi!==null&&(now-lastValidTs)<140&&r.rms>0.0062){rawMidi=lastValidMidi;}else{rawMidi=null;if((now-lastValidTs)>=220){lastValidMidi=null;midiHist=new Array();}}
   if(panelOpen){vFill.style.width=Math.min(100,Math.round(r.rms*650))+"%";var noteStr="--";if(rawMidi!==null){var rd=Math.round(rawMidi);noteStr=NOTES.at(((rd%12)+12)%12)+(Math.floor(rd/12)-1);}detNote.textContent="検出音程: "+noteStr;detHz.textContent=r.freq>0?(Math.round(r.freq)+" Hz"):"0 Hz";}
   sendWS({type:"PITCH",player:curP,midi:rawMidi,rms:r.rms});
 }
@@ -257,7 +265,7 @@ async function startRtcSend(outStream){
 }
 function startMic(){
   if(active)return;
-  navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:false,sampleRate:48000,channelCount:1}}).catch(function(){return navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:false}});}).then(async function(s){
+  navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:true,sampleRate:48000,channelCount:1}}).catch(function(){return navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:true}});}).then(async function(s){
     stream=s;if(navigator.wakeLock)navigator.wakeLock.request("screen").then(function(wl){wakeLock=wl;}).catch(function(){});
     var AC=window.AudioContext||window.webkitAudioContext;try{audioCtx=new AC({latencyHint:"interactive"});}catch(e){audioCtx=new AC();}if(audioCtx.state==="suspended")await audioCtx.resume();
     var rawSrc=audioCtx.createMediaStreamSource(stream);
