@@ -1,0 +1,211 @@
+{
+  "history": [
+    {
+      "id": "mxyjr3z37br",
+      "ts": 1797934454751,
+      "date": "2026-12-22",
+      "songId": "d43a852119fcdeb9bf200bc8a6b6558d",
+      "title": "Fil...",
+      "artist": "Astilbe x Arendsii",
+      "player": "1P",
+      "score": 85.71,
+      "detail": {
+        "pPct": 84,
+        "sPct": 82,
+        "ePct": 80,
+        "rPct": 85,
+        "lPct": 83,
+        "vib": 1,
+        "sha": 2,
+        "kob": 0,
+        "fall": 0,
+        "bonus": 0.71,
+        "baseTotal": 85
+      }
+    },
+    {
+      "id": "mxyngadhhdp",
+      "ts": 1797940668293,
+      "date": "2026-12-22",
+      "songId": "4426771bc8f1cf2fa39cf1201ccfec19",
+      "title": "リフトオフ(short ver)",
+      "artist": "薬師るり",
+      "player": "WIIU1",
+      "score": 85,
+      "detail": {
+        "pPct": 84,
+        "sPct": 82,
+        "ePct": 80,
+        "rPct": 85,
+        "lPct": 83,
+        "vib": 1,
+        "sha": 2,
+        "kob": 0,
+        "fall": 1,
+        "bonus": 0,
+        "baseTotal": 85
+      }
+    },
+    {
+      "id": "mxyngblpnmd",
+      "ts": 1797940669885,
+      "date": "2026-12-22",
+      "songId": "4426771bc8f1cf2fa39cf1201ccfec19",
+      "title": "リフトオフ(short ver)",
+      "artist": "薬師るり",
+      "player": "WIIU1",
+      "score": 85,
+      "detail": {
+        "pPct": 84,
+        "sPct": 82,
+        "ePct": 80,
+        "rPct": 85,
+        "lPct": 83,
+        "vib": 1,
+        "sha": 2,
+        "kob": 0,
+        "fall": 1,
+        "bonus": 0,
+        "baseTotal": 85
+      }
+    },
+    {
+      "id": "mxyngc4qvof",
+      "ts": 1797940670570,
+      "date": "2026-12-22",
+      "songId": "4426771bc8f1cf2fa39cf1201ccfec19",
+      "title": "リフトオフ(short ver)",
+      "artist": "薬師るり",
+      "player": "WIIU1",
+      "score": 85,
+      "detail": {
+        "pPct": 84,
+        "sPct": 82,
+        "ePct": 80,
+        "rPct": 85,
+        "lPct": 83,
+        "vib": 1,
+        "sha": 2,
+        "kob": 0,
+        "fall": 1,
+        "bonus": 0,
+        "baseTotal": 85
+      }
+    },
+    {
+      "id": "mxyngcf8yq4",
+      "ts": 1797940670948,
+      "date": "2026-12-22",
+      "songId": "4426771bc8f1cf2fa39cf1201ccfec19",
+      "title": "リフトオフ(short ver)",
+      "artist": "薬師るり",
+      "player": "WIIU1",
+      "score": 85,
+      "detail": {
+        "pPct": 84,
+        "sPct": 82,
+        "ePct": 80,
+        "rPct": 85,
+        "lPct": 83,
+        "vib": 1,
+        "sha": 2,
+        "kob": 0,
+        "fall": 1,
+        "bonus": 0,
+        "baseTotal": 85
+      }
+    },
+    {
+      "id": "mxyno11sstb",
+      "ts": 1797941029456,
+      "date": "2026-12-22",
+      "songId": "4c229e468204fc4dd5d4dfad5b49749e",
+      "title": "夜がくるたび",
+      "artist": "榊原ゆい",
+      "player": "WIIU1",
+      "score": 77.015,
+      "detail": {
+        "pPct": 76,
+        "sPct": 79,
+        "ePct": 100,
+        "rPct": 84,
+        "lPct": 100,
+        "vib": 0,
+        "sha": 0,
+        "kob": 0,
+        "fall": 0,
+        "bonus": 0,
+        "baseTotal": 77.01499765159639
+      }
+    },
+    {
+      "id": "mxyo2s76rps",
+      "ts": 1797941717826,
+      "date": "2026-12-22",
+      "songId": "4426771bc8f1cf2fa39cf1201ccfec19",
+      "title": "リフトオフ(short ver)",
+      "artist": "薬師るり",
+      "player": "WIIU1",
+      "score": 85.81,
+      "detail": {
+        "pPct": 88,
+        "sPct": 91,
+        "ePct": 100,
+        "rPct": 80,
+        "lPct": 100,
+        "vib": 0,
+        "sha": 0,
+        "kob": 0,
+        "fall": 0,
+        "bonus": 0,
+        "baseTotal": 85.80966272744091
+      }
+    },
+    {
+      "id": "mxypxhcfuzp",
+      "ts": 1797944829711,
+      "date": "2026-12-22",
+      "songId": "4426771bc8f1cf2fa39cf1201ccfec19",
+      "title": "リフトオフ(short ver)",
+      "artist": "薬師るり",
+      "player": "1P",
+      "score": 85.71,
+      "detail": {
+        "pPct": 84,
+        "sPct": 82,
+        "ePct": 80,
+        "rPct": 85,
+        "lPct": 83,
+        "vib": 1,
+        "sha": 2,
+        "kob": 0,
+        "fall": 0,
+        "bonus": 0.71,
+        "baseTotal": 85
+      }
+    },
+    {
+      "id": "mxz4s460jxg",
+      "ts": 1797969773592,
+      "date": "2026-12-23",
+      "songId": "ecccb1d7fdf949d64c4d3441fd2d9f00",
+      "title": "‽",
+      "artist": "不明なアーティスト",
+      "player": "WIIU1",
+      "score": 85.668,
+      "detail": {
+        "pPct": 84,
+        "sPct": 87,
+        "ePct": 100,
+        "rPct": 97,
+        "lPct": 100,
+        "vib": 0,
+        "sha": 2,
+        "kob": 0,
+        "fall": 0,
+        "bonus": 0.36,
+        "baseTotal": 85.30762945248375
+      }
+    }
+  ]
+}

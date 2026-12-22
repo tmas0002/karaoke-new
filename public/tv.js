@@ -97,12 +97,15 @@ var aiHead=el("div","display:flex;justify-content:space-between;align-items:cent
 el("span","font-size:17px;font-weight:900;color:#fde047;letter-spacing:0.5px;","★ 精密採点AI",aiHead);
 var tvKey=el("span","background:#18181b;border:1.5px solid #fde047;color:#fde047;padding:3px 10px;border-radius:8px;font-size:13px;font-weight:900;","原曲キー",aiHead);
 var refNote=el("div","font-size:14px;font-weight:900;color:#fde047;text-align:right;margin-bottom:8px;","ガイド音程: 休符",aiPanel);
-var WIRED_SLOTS=new Array("MIC1","MIC2"),REMOTE_SLOTS=new Array("1P","2P","3P","4P","5P");
-var SLOTS=WIRED_SLOTS.concat(REMOTE_SLOTS),COLORS={"MIC1":"#f59e0b","MIC2":"#06b6d4","1P":"#3b82f6","2P":"#f43f5e","3P":"#22c55e","4P":"#eab308","5P":"#a855f7"},NOTES=new Array("C","C#","D","D#","E","F","F#","G","G#","A","A#","B");
+var WIRED_SLOTS=new Array("MIC1","MIC2"),WIIU_SLOTS=new Array("WIIU1","WIIU2"),REMOTE_SLOTS=new Array("1P","2P","3P","4P","5P");
+var SLOTS=WIRED_SLOTS.concat(WIIU_SLOTS).concat(REMOTE_SLOTS),COLORS={"MIC1":"#f59e0b","MIC2":"#06b6d4","WIIU1":"#a3e635","WIIU2":"#fb923c","1P":"#3b82f6","2P":"#f43f5e","3P":"#22c55e","4P":"#eab308","5P":"#a855f7"},NOTES=new Array("C","C#","D","D#","E","F","F#","G","G#","A","A#","B");
+var wiiuActive=false;
 var micCards={},scRows={};
-function buildSlotCard(p,parent,isWired){var mb=el("div","background:"+(isWired?"#292524":"#1e293b")+";border:1.5px solid "+(isWired?"#f59e0b":"#475569")+";border-radius:10px;padding:"+(isWired?"6px 8px":"6px 4px")+";text-align:center;",null,parent);var ml=el("div","color:#e2e8f0;font-size:"+(isWired?"13px":"12px")+";font-weight:900;",p==="MIC1"?"🎤 MIC 1":(p==="MIC2"?"🎤 MIC 2":p),mb);var mx=el("div","color:#94a3b8;font-size:12px;font-weight:900;margin:2px 0;","OFF",mb);var bg=el("div","height:6px;background:#09090b;border-radius:4px;overflow:hidden;margin:3px 2px;",null,mb);var fl=el("div","height:100%;width:0%;background:"+COLORS[p]+";",null,bg);var sv=el("div","font-size:12px;font-weight:900;color:#fde047;margin-top:3px;font-variant-numeric:tabular-nums;","--.--",mb);micCards[p]={box:mb,lbl:ml,txt:mx,fill:fl};scRows[p]={row:sv,val:sv};}
+function buildSlotCard(p,parent,isWired){var mb=el("div","background:"+(isWired?"#292524":"#1e293b")+";border:1.5px solid "+(isWired?"#f59e0b":"#475569")+";border-radius:10px;padding:"+(isWired?"6px 8px":"6px 4px")+";text-align:center;",null,parent);var ml=el("div","color:#e2e8f0;font-size:"+(isWired?"13px":"12px")+";font-weight:900;",p==="MIC1"?"🎤 MIC 1":(p==="MIC2"?"🎤 MIC 2":(p==="WIIU1"?"🎮 WIIU 1":(p==="WIIU2"?"🎮 WIIU 2":p))),mb);var mx=el("div","color:#94a3b8;font-size:12px;font-weight:900;margin:2px 0;","OFF",mb);var bg=el("div","height:6px;background:#09090b;border-radius:4px;overflow:hidden;margin:3px 2px;",null,mb);var fl=el("div","height:100%;width:0%;background:"+COLORS[p]+";",null,bg);var sv=el("div","font-size:12px;font-weight:900;color:#fde047;margin-top:3px;font-variant-numeric:tabular-nums;","--.--",mb);micCards[p]={box:mb,lbl:ml,txt:mx,fill:fl};scRows[p]={row:sv,val:sv};}
 var wiredRow=el("div","display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:8px;",null,aiPanel);
 WIRED_SLOTS.forEach(function(p){buildSlotCard(p,wiredRow,true);});
+var wiiuRow=el("div","display:none;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:8px;",null,aiPanel);
+WIIU_SLOTS.forEach(function(p){buildSlotCard(p,wiiuRow,true);});
 var micRow=el("div","display:grid;grid-template-columns:repeat(5,1fr);gap:5px;",null,aiPanel);
 REMOTE_SLOTS.forEach(function(p){buildSlotCard(p,micRow,false);});
 el("div","font-size:11px;color:#93c5fd;text-align:center;margin-top:6px;font-weight:bold;","上段: 有線マイク(UR22C) ／ 下段: スマホリモコン(1P〜5P)",aiPanel);
@@ -396,7 +399,7 @@ function connectWS(){
   var proto=location.protocol==="https:"?"wss:":"ws:";ws=new WebSocket(proto+"//"+location.host);
   ws.binaryType="arraybuffer";ws.onmessage=function(ev){if(ev.data instanceof ArrayBuffer)return;
     var d=JSON.parse(ev.data);
-    if(d.type==="STATE"){
+    if(d.type==="STATE"){wiiuActive=!!d.wiiuConnected;if(wiiuRow)wiiuRow.style.display=wiiuActive?"grid":"none";
       if(typeof d.synthVocal==="boolean"||typeof d.synthVocal==="string")isSynthVocal=d.synthVocal;if(typeof d.scoringEnabled==="boolean")applyScoringMode(d.scoringEnabled);if(typeof d.guideVisible==="boolean"){currentGuideVisible=d.guideVisible;if(currentSongId)barWrap.style.display=currentGuideVisible?"block":"none";}
       if(typeof d.volume==="number"&&audio)audio.volume=Math.max(0,Math.min(1,d.volume/100));
       keyShift=d.keyShift||0;applyTvKeyShift(keyShift);tvKey.textContent=keyShift===0?"原曲キー":(keyShift>0?"キー +"+keyShift:"キー "+keyShift);

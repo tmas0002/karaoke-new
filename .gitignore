@@ -1,5 +1,6 @@
 node_modules/
-.env
-.DS_Store
-public/sounds/
-data/
+wiiu-client/build/
+wiiu-client/*.wuhb
+wiiu-client/*.rpx
+wiiu-client/*.elf
+*.log

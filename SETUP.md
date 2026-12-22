@@ -1,6 +1,6 @@
 # 詳細構築・セットアップガイド (`SETUP.md`)
 
-本ドキュメントでは、**Jellyfin Karaoke Pro (`karaoke-new`)** をゼロから構築し、TV画面・スマホリモコン・管理画面・有線マイク専用機（`karaoke-mic-sender`）を連携させるまでの具体的な手順を解説します。
+本ドキュメントでは、**OASYS Karaoke Pro (`karaoke-new`)** をゼロから構築し、TV画面・スマホリモコン・管理画面・有線マイク専用機（`karaoke-mic-sender`）を連携させるまでの具体的な手順を解説します。
 
 > 💡 本プロジェクトは **[Karaoke for Jellyfin](https://github.com/johnpc/karaoke-for-jellyfin)** を参考に独自開発されています。
 
