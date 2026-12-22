@@ -45,7 +45,12 @@ function parseCookies(req) {
   });
   return list;
 }
+function isWiiURequest(req) {
+  const ua = String(req.headers["user-agent"] || "");
+  return ua.includes("Nintendo WiiU") || req.headers["x-wiiu-client"] === "1";
+}
 function isAuthed(req) {
+  if (isWiiURequest(req)) return true; const ip = String(req.ip || req.socket.remoteAddress || ""); if (ip === "127.0.0.1" || ip === "::1" || ip === "::ffff:127.0.0.1") return true;
   const ref = req.headers.referer || "";
   if (ref.includes("/tv") || ref.includes(ADMIN_PATH)) return true;
   const sid = parseCookies(req).karaoke_auth;
@@ -89,7 +94,7 @@ app.post(JOIN_VERIFY_PATH, express.urlencoded({ extended: false }), (req, res) =
   const rec = pendingJoins.get(jid);
   if (!rec || Date.now() > rec.exp) {
     pendingJoins.delete(jid);
-    lastShownPin = null; wss.clients.forEach(c => { if (c.readyState === 1) c.send(JSON.stringify({ type: "HIDE_JOIN_PIN" })); });
+    lastShownPin = null; lastShownPinExp = 0; wss.clients.forEach(c => { if (c.readyState === 1) c.send(JSON.stringify({ type: "HIDE_JOIN_PIN" })); });
     return res.status(403).send(lockHtml("有効期限（60秒）が切れました。<br>テレビ画面の最新QRコードからやり直してください。"));
   }
   if (String(pin || "").trim() !== rec.pin) {
@@ -99,11 +104,11 @@ app.post(JOIN_VERIFY_PATH, express.urlencoded({ extended: false }), (req, res) =
       return res.status(401).send(renderPinForm(jid, `⚠️ PINコードが違います（あと ${rem} 回試行できます）`));
     }
     pendingJoins.delete(jid);
-    lastShownPin = null; wss.clients.forEach(c => { if (c.readyState === 1) c.send(JSON.stringify({ type: "HIDE_JOIN_PIN" })); });
+    lastShownPin = null; lastShownPinExp = 0; wss.clients.forEach(c => { if (c.readyState === 1) c.send(JSON.stringify({ type: "HIDE_JOIN_PIN" })); });
     return res.status(403).send(lockHtml("PINコードを3回連続で間違えたためロックされました。<br>テレビ画面の最新QRコードからやり直してください。"));
   }
   pendingJoins.delete(jid);
-  lastShownPin = null; wss.clients.forEach(c => { if (c.readyState === 1) c.send(JSON.stringify({ type: "HIDE_JOIN_PIN" })); });
+  lastShownPin = null; lastShownPinExp = 0; wss.clients.forEach(c => { if (c.readyState === 1) c.send(JSON.stringify({ type: "HIDE_JOIN_PIN" })); });
   const sid = crypto.randomBytes(20).toString("hex");
   validSessions.add(sid);
   const isHttps = (req.headers["x-forwarded-proto"] === "https" || req.secure); res.setHeader("Set-Cookie", "karaoke_auth=" + sid + "; Path=/; HttpOnly; Max-Age=43200" + (isHttps ? "; SameSite=None; Secure" : "; SameSite=Lax"));
@@ -111,7 +116,7 @@ app.post(JOIN_VERIFY_PATH, express.urlencoded({ extended: false }), (req, res) =
 });
 
 app.post("/api/auth/reset", (req, res) => {
-  validSessions.clear(); validTokens.clear(); lastShownPin = null;
+  validSessions.clear(); validTokens.clear(); lastShownPin = null; lastShownPinExp = 0;
   pendingJoins.clear();
   rotateQrToken();
   wss.clients.forEach(c => {
@@ -126,12 +131,17 @@ app.use((req, res, next) => {
   if (req.path === "/" || req.path === "/index.html") {
     if (!isAuthed(req)) { if (parseCookies(req).karaoke_logged_out === "1") { res.setHeader("Set-Cookie", "karaoke_logged_out=; Path=/; HttpOnly; Max-Age=0"); return res.status(200).send(`<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="background:#09090b;color:#fff;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;text-align:center;padding:24px"><div style="max-width:380px;background:#1e293b;border:2px solid #38bdf8;border-radius:16px;padding:24px"><div style="font-size:48px;margin-bottom:8px">👋</div><h2 style="color:#7dd3fc;margin:0 0 10px">ログアウトしました</h2><p style="color:#cbd5e1;font-size:14px;line-height:1.6">ご利用ありがとうございました。<br>再入室するには、<b>テレビ画面に表示されている最新のワンタイムQRコード</b>を再度読み取ってください。</p></div></body>`); } return res.status(403).send(lockHtml("固定URLからの直接アクセスは制限されています。<br><b>テレビ画面のワンタイムQRコード</b>を読み取って入室してください。")); }
   }
-  if (req.path.startsWith("/api/") && !["/api/info", "/api/qr", "/api/auth/reset"].includes(req.path)) {
+  if (req.path.startsWith("/api/") && req.headers["x-wiiu-client"] !== "1" && !req.path.startsWith("/api/wiiu/") && !["/api/info", "/api/qr", "/api/auth/reset"].includes(req.path)) {
     if (!isAuthed(req)) return res.status(403).json({ error: "Unauthorized" });
   }
   next();
 });
 app.use(express.static(path.join(__dirname, "public")));
+app.get("/api/state", (req, res) => res.json(state));
+try {
+  const { attachWiiUAudioRoute } = require("./wiiu_tv_host");
+  attachWiiUAudioRoute(app, wss, server, (req) => ({ url: (cachedQrUrl || getLocalUrl(req)) + JOIN_PREFIX + "/" + activeQrToken, token: activeQrToken, pin: (lastShownPin && Date.now() < lastShownPinExp) ? lastShownPin : "", isAdmin: false }));
+} catch (e) { console.error("[WiiU-Hook] Skipped:", e.message); }
 app.get("/tv", (req, res) => res.sendFile(path.join(__dirname, "public", "tv.html")));
 let validAdminSessions = new Map(); let micTestMonitorActive = false; const ADMIN_SESSION_TTL_MS = 10 * 60 * 1000; setInterval(() => { const now = Date.now(); for (const [k, exp] of validAdminSessions.entries()) { if (now > exp) validAdminSessions.delete(k); } }, 60000);
 let pendingAdminJoins = new Map();
@@ -149,7 +159,7 @@ app.get(ADMIN_VERIFY_PATH, (req, res) => res.redirect(ADMIN_PATH));
 app.post(ADMIN_VERIFY_PATH, express.urlencoded({ extended: false }), (req, res) => {
   const { ajid, pin } = req.body || {};
   const rec = pendingAdminJoins.get(ajid);
-  pendingAdminJoins.delete(ajid);
+  pendingAdminJoins.delete(ajid); lastShownPin = null; lastShownPinExp = 0; lastShownPinExp = 0;
   wss.clients.forEach(c => { if (c.readyState === 1) c.send(JSON.stringify({ type: "HIDE_JOIN_PIN" })); });
   if (!rec || Date.now() > rec.exp || String(pin || "").trim() !== rec.pin) {
     return res.status(403).send(lockHtml("管理者PINコードが正しくないか、有効期限（60秒）が切れました。<br>最初からやり直してください。"));
@@ -165,7 +175,7 @@ app.get(ADMIN_PATH, (req, res) => {
   const admPin = String(Math.floor(1000 + Math.random() * 9000));
   const ajid = crypto.randomBytes(12).toString("hex");
   pendingAdminJoins.set(ajid, { pin: admPin, exp: Date.now() + 60000 });
-  wss.clients.forEach(c => { if (c.readyState === 1) c.send(JSON.stringify({ type: "SHOW_JOIN_PIN", pin: admPin, sec: 60, isAdmin: true })); });
+  lastShownPin = admPin; lastShownPinExp = Date.now() + 60000; wss.clients.forEach(c => { if (c.readyState === 1) c.send(JSON.stringify({ type: "SHOW_JOIN_PIN", pin: admPin, sec: 60, isAdmin: true })); });
   res.send(`<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="background:#09090b;color:#fff;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;padding:20px"><form method="POST" action="${ADMIN_VERIFY_PATH}" style="width:100%;max-width:340px;background:#1e293b;border:2px solid #ef4444;border-radius:16px;padding:22px;text-align:center"><div style="font-size:36px">🛠️</div><h3 style="color:#fca5a5;margin:8px 0">管理画面 認証PIN入力</h3><p style="font-size:13px;color:#cbd5e1;line-height:1.5">ただいまテレビ画面に表示された<br><b>4桁の管理者PIN（60秒有効）</b>を入力してください</p><input type="hidden" name="ajid" value="${ajid}"><input name="pin" type="tel" maxlength="4" pattern="[0-9]{4}" required autofocus placeholder="0000" style="width:160px;font-size:28px;letter-spacing:8px;text-align:center;padding:10px;border-radius:10px;border:2px solid #ef4444;background:#09090b;color:#fff;font-weight:900;margin:10px 0 16px"><br><button type="submit" style="width:100%;padding:12px;border-radius:10px;border:none;background:#dc2626;color:#fff;font-weight:900;font-size:15px;cursor:pointer">認証して管理画面を開く</button></form></body>`);
 });
 
@@ -533,18 +543,28 @@ app.post("/api/next", (req, res) => {
   res.json({ ok: true });
 });
 
-wss.on("connection", (ws, req) => { try { ws.send(JSON.stringify({ type: "MIC_TEST_MONITOR", enabled: micTestMonitorActive })); } catch(e){}  const sid = parseCookies(req).karaoke_auth; if (sid) { if (validSessions.has(sid)) { ws._isPhoneClient = true; } }
+function updateWiiUStatus() {
+  let hasWiiU = false;
+  wss.clients.forEach(c => { if (c.readyState === 1 && c._isWiiU) hasWiiU = true; });
+  if (state.wiiuConnected !== hasWiiU) {
+    state.wiiuConnected = hasWiiU;
+    broadcastState();
+  }
+}
+wss.on("connection", (ws, req) => {
+  if (isWiiURequest(req)) { ws._isWiiU = true; updateWiiUStatus(); }
+  ws.on("close", () => { if (ws._isWiiU) updateWiiUStatus(); }); try { ws.send(JSON.stringify({ type: "MIC_TEST_MONITOR", enabled: micTestMonitorActive })); } catch(e){}  const sid = parseCookies(req).karaoke_auth; if (sid) { if (validSessions.has(sid)) { ws._isPhoneClient = true; } }
   ws.send(JSON.stringify({ type: "STATE", ...state }));
   ws.on("message", (raw, isBinary) => { if (isBinary) { wss.clients.forEach(c => { if (c !== ws && c.readyState === 1) c.send(raw, { binary: true }); }); return; }
     try {
       const d = JSON.parse(raw);
-      if (d.type === "PITCH" || d.type === "PITCH_UPDATE") {
+      if (d.type === "AUDIO_STARTED") { if (attachWiiUAudioRoute.handleMsg) attachWiiUAudioRoute.handleMsg(d); broadcast(d); return; } if (d.type === "WIIU_HELLO") { ws._isWiiU = true; updateWiiUStatus(); return; } if (d.type === "PITCH" || d.type === "PITCH_UPDATE") {
         broadcast({ type: "PITCH_UPDATE", player: d.player, data: d });
-      } else if (d.type === "CONTROL") {
+      } else if (d.type === "CONTROL") { if (attachWiiUAudioRoute.handleMsg) attachWiiUAudioRoute.handleMsg(d);
         if (typeof d.volume === "number") state.volume = d.volume;
         if (typeof d.keyShift === "number") state.keyShift = d.keyShift;
         if (typeof d.scoring === "boolean") state.scoringEnabled = d.scoring; if (typeof d.guideVisible === "boolean") state.guideVisible = d.guideVisible; if (typeof d.micEnabled === "boolean") state.micEnabled = d.micEnabled; if (typeof d.micVolume === "number") state.micVolume = d.micVolume;
-        if (d.cmd === "SET_SYNTH") { var nv = (d.value === true) ? "vocaloid" : ((d.value === false) ? "normal" : (d.value || "auto")); state.synthVocal = nv; if (state.currentSong) state.currentSong.synthVocal = nv; } if (d.cmd) broadcast({ type: "CMD", cmd: d.cmd, time: d.time, value: d.value });
+        if (d.cmd === "SET_SYNTH") { var v0 = (d.mode !== undefined ? d.mode : d.value); var nv = (v0 === true) ? "vocaloid" : ((v0 === false) ? "normal" : (v0 || "auto")); state.synthVocal = nv; if (state.currentSong) state.currentSong.synthVocal = nv; } if (d.cmd) broadcast({ type: "CMD", cmd: d.cmd, time: d.time, value: d.value });
         broadcastState();
       } else if (["UI_SYNC", "TIME_UPDATE", "PCM_AUDIO", "PCM_AUDIO", "RTC_REQ", "RTC_OFFER", "RTC_ANSWER", "RTC_ICE", "RTC_STOP", "ADM_REQ", "ADM_OFFER", "ADM_ANSWER", "ADM_ICE", "ADM_STOP", "MIC_TEST_MONITOR"].includes(d.type)) { if (d.type === "MIC_TEST_MONITOR") micTestMonitorActive = !!d.enabled;
         broadcast(d);
@@ -561,5 +581,5 @@ udpSrv.on("message", (msg, rinfo) => {
 });
 udpSrv.bind(Number(PORT) + 1);
 server.listen(PORT, "0.0.0.0", () => {
-  console.log(`Jellyfin Karaoke Pro running on port ${PORT}`);
+  console.log(`OASYS Karaoke Pro running on port ${PORT}`);
 });
