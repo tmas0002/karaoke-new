@@ -10,3 +10,4 @@ wiiu-client/*.elf
 *.bak
 *.tmp
 routerconf*
+data/scores.json
