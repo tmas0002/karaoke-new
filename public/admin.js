@@ -137,10 +137,31 @@ var qBtnGrp=el("div","display:flex;gap:8px;flex-wrap:wrap;",null,qHead);var bAut
 var qList=el("div",null,"予約曲はありません",qCard);
 
 var ws;
-function sendWS(o){if(ws&&ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify(o));}
+function sendWS(o){if(o&&o.type==="CONTROL"){fetch("/api/control",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(o)}).catch(function(){});return;}if(ws&&ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify(o));}
 function fmtSec(s){s=Math.max(0,Math.floor(s||0));var m=Math.floor(s/60),sec=s%60;return(m<10?"0":"")+m+":"+(sec<10?"0":"")+sec;}
-seekSl.oninput=function(){isSeeking=true;timeCurLbl.textContent=fmtSec(Number(seekSl.value));};
-seekSl.onchange=function(){isSeeking=false;sendWS({type:"CONTROL",cmd:"SEEK",time:Number(seekSl.value)});};
+var seekLockUntil=0,lastTimeSyncAt=0,lastSeekCommitAt=0;
+function startSeek(){isSeeking=true;}
+function commitSeek(){
+  var now=Date.now();
+  if(now-lastSeekCommitAt<300)return;
+  lastSeekCommitAt=now;
+  var t=Number(seekSl.value)||0;
+  timeCurLbl.textContent=fmtSec(t);
+  seekLockUntil=now+2500;
+  isSeeking=false;
+  fetch("/api/seek",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({time:t})}).catch(function(){});
+}
+seekSl.addEventListener("pointerdown",startSeek);
+seekSl.addEventListener("mousedown",startSeek);
+seekSl.addEventListener("touchstart",startSeek,{passive:true});
+seekSl.oninput=function(){
+  isSeeking=true;
+  timeCurLbl.textContent=fmtSec(Number(seekSl.value));
+};
+seekSl.onchange=commitSeek;
+seekSl.addEventListener("pointerup",commitSeek);
+seekSl.addEventListener("mouseup",commitSeek);
+seekSl.addEventListener("touchend",commitSeek);
 
 function syncAdmMonUI(){
   var nowT=Date.now();var wiredList=Object.keys(admActiveWiredMics).filter(function(p){return nowT-admActiveWiredMics[p]<4000;});var activeList=Object.keys(admRtcPeers).concat(wiredList).join(", ");
@@ -224,7 +245,7 @@ function connectWS(){
   ws=new WebSocket(proto+"//"+location.host);
   ws.onopen=function(){wsBadge.textContent="● 接続済";wsBadge.style.color="#4ade80";wsBadge.style.borderColor="#4ade80";};
   ws.onmessage=function(ev){
-    var d=JSON.parse(ev.data);if(d.type==="TIME_UPDATE"){var dur=Math.floor(d.duration||0),cur=Math.floor(d.current||0);if(dur>0){seekSl.max=dur;timeDurLbl.textContent=fmtSec(dur);}if(!isSeeking){seekSl.value=cur;timeCurLbl.textContent=fmtSec(cur);}}
+    var d=JSON.parse(ev.data);if(d.type==="TIME_UPDATE"){if(Date.now()-lastTimeSyncAt<1500)return;var dur=Math.floor(d.duration||0),cur=Math.floor(d.current||0);if(dur>0){seekSl.max=dur;timeDurLbl.textContent=fmtSec(dur);}if(!isSeeking&&Date.now()>seekLockUntil){seekSl.value=cur;timeCurLbl.textContent=fmtSec(cur);}}
     if(d.type==="ADM_OFFER"&&d.player&&d.offer){handleAdminRtcOffer(d.player,d.offer);}
     else if(d.type==="ADM_ICE"&&d.target==="ADMIN"&&d.player&&admRtcPeers[d.player]&&d.candidate){
       var apc=admRtcPeers[d.player];
@@ -234,10 +255,10 @@ function connectWS(){
       if(admRtcPeers[d.player]){try{admRtcPeers[d.player].close();}catch(e){}delete admRtcPeers[d.player];}
       if(admRtcAudios[d.player])admRtcAudios[d.player].srcObject=null;
       syncAdmMonUI();
-    }else if(d.type==="TIME_SYNC"&&d.playTime){
+    }else if(d.type==="TIME_SYNC"&&d.playTime){lastTimeSyncAt=Date.now();
       var cur=d.playTime.current||0,dur=d.playTime.duration||0;
       if(dur>0){seekSl.max=Math.floor(dur);timeDurLbl.textContent=fmtSec(dur);}
-      if(!isSeeking){seekSl.value=Math.floor(cur);timeCurLbl.textContent=fmtSec(cur);}
+      lastTimeSyncAt=Date.now();if(!isSeeking&&Date.now()>seekLockUntil){seekSl.value=Math.floor(cur);timeCurLbl.textContent=fmtSec(cur);}
     }else if(d.type==="SYNTH_SYNC"){
       curSynth=!!d.isSynth;
       bVoc.children.item(1).textContent="ボカロ解析: "+(curSynth?"ON":"OFF");

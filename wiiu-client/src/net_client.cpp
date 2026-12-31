@@ -340,6 +340,17 @@ void netSystemUpdate() {
                         std::string nl = extractJsonStr(msg, "nextLyric");
                         if (!cl.empty()) gState.curLyric = cl;
                         gState.nextLyric = nl;
+                    } else if (msg.find("\"type\":\"CMD\"") != std::string::npos) {
+                        std::string cmd = extractJsonStr(msg, "cmd");
+                        if (cmd == "SEEK") {
+                            float t = extractJsonFloat(msg, "time", 0.0f);
+                            gState.curSec = t;
+                            bgmSeekMusic(t);
+                        } else if (cmd == "PAUSE") {
+                            bgmSetPlayingSong(false);
+                        } else if (cmd == "RESUME") {
+                            bgmSetPlayingSong(true);
+                        }
                     } else if (msg.find("\"type\":\"SHOW_JOIN_PIN\"") != std::string::npos) {
                         gState.joinPin = extractJsonStr(msg, "pin");
                         gState.joinPinIsAdmin = (msg.find("\"isAdmin\":true") != std::string::npos);

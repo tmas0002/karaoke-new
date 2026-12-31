@@ -137,6 +137,34 @@ app.use((req, res, next) => {
   next();
 });
 app.use(express.static(path.join(__dirname, "public")));
+app.post("/api/time_update", (req, res) => {
+  const cur = Math.max(0, Number((req.body && req.body.current) ?? 0) || 0);
+  const dur = Math.max(0, Number((req.body && req.body.duration) ?? 0) || 0);
+  try {
+    const wiiuMod = require("./wiiu_tv_host");
+    if (wiiuMod && wiiuMod.attachWiiUAudioRoute && wiiuMod.attachWiiUAudioRoute.handleMsg) {
+      wiiuMod.attachWiiUAudioRoute.handleMsg({ type: "TIME_UPDATE", current: cur, duration: dur });
+    }
+  } catch (e) {}
+  broadcast({ type: "TIME_UPDATE", current: cur, duration: dur });
+  res.json({ ok: true });
+});
+
+app.post("/api/seek", (req, res) => {
+  const t = Math.max(0, Number((req.body && req.body.time) ?? 0) || 0);
+  console.log("[SEEK-API] time=" + t);
+  const payload = { type: "CONTROL", cmd: "SEEK", time: t };
+  try {
+    const wiiuMod = require("./wiiu_tv_host");
+    if (wiiuMod && wiiuMod.attachWiiUAudioRoute && wiiuMod.attachWiiUAudioRoute.handleMsg) {
+      wiiuMod.attachWiiUAudioRoute.handleMsg(payload);
+    }
+  } catch (e) {}
+  broadcast({ type: "CMD", cmd: "SEEK", time: t });
+  broadcast({ type: "TIME_UPDATE", current: t, duration: (state.currentSong && state.currentSong.duration) || 0 });
+  res.json({ ok: true, time: t });
+});
+
 app.get("/api/state", (req, res) => res.json(state));
 try {
   const { attachWiiUAudioRoute } = require("./wiiu_tv_host");
@@ -304,7 +332,7 @@ app.get("/api/lyrics/:id", async (req, res) => {
 app.get("/api/stream/:id", async (req, res) => {
   try {
     const key = Math.max(-12, Math.min(12, Number(req.query.key) || 0));
-    const seek = Math.max(0, Number(req.query.t) || 0);
+    const seek = Math.max(0, Number(req.query.t) || 0); console.log("[STREAM]", req.params.id, "key=" + key, "t=" + seek);
     const url = `${JF_URL}/Audio/${req.params.id}/stream?static=true&api_key=${JF_KEY}`;
     if (key === 0 && seek === 0) {
       const up = await fetch(url, { headers: req.headers.range ? { Range: req.headers.range } : {} });
@@ -371,6 +399,7 @@ app.post("/api/queue", (req, res) => {
   const item = {
     uid: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
     id: song.id,
+    duration: Number(song.duration) || 0,
     title: song.title || "無題",
     artist: song.artist || "不明",
     reservedBy: reservedBy || "1P",
@@ -538,6 +567,36 @@ app.delete("/api/scores", (req, res) => {
   res.json({ ok: true });
 });
 
+app.post("/api/control", (req, res) => {
+  const d = req.body || {};
+  try {
+    const wiiuMod = require("./wiiu_tv_host");
+    if (wiiuMod && wiiuMod.attachWiiUAudioRoute && wiiuMod.attachWiiUAudioRoute.handleMsg) {
+      wiiuMod.attachWiiUAudioRoute.handleMsg(d);
+    }
+  } catch (e) {}
+  if (typeof d.volume === "number") state.volume = d.volume;
+  if (typeof d.keyShift === "number") state.keyShift = d.keyShift;
+  if (typeof d.scoring === "boolean") state.scoringEnabled = d.scoring;
+  if (typeof d.guideVisible === "boolean") state.guideVisible = d.guideVisible;
+  if (typeof d.micEnabled === "boolean") state.micEnabled = d.micEnabled;
+  if (typeof d.micVolume === "number") state.micVolume = d.micVolume;
+  if (d.cmd === "SET_SYNTH") {
+    var v0 = (d.mode !== undefined ? d.mode : d.value);
+    var nv = (v0 === true) ? "vocaloid" : ((v0 === false) ? "normal" : (v0 || "auto"));
+    state.synthVocal = nv;
+    if (state.currentSong) state.currentSong.synthVocal = nv;
+  }
+  if (typeof d.seek === "number") {
+    broadcast({ type: "CMD", cmd: "SEEK", time: d.seek });
+  }
+  if (d.cmd) {
+    broadcast({ type: "CMD", cmd: d.cmd, time: d.time, value: d.value });
+  }
+  broadcastState();
+  res.json({ ok: true });
+});
+
 app.post("/api/next", (req, res) => {
   playNext();
   res.json({ ok: true });
@@ -564,9 +623,9 @@ wss.on("connection", (ws, req) => {
         if (typeof d.volume === "number") state.volume = d.volume;
         if (typeof d.keyShift === "number") state.keyShift = d.keyShift;
         if (typeof d.scoring === "boolean") state.scoringEnabled = d.scoring; if (typeof d.guideVisible === "boolean") state.guideVisible = d.guideVisible; if (typeof d.micEnabled === "boolean") state.micEnabled = d.micEnabled; if (typeof d.micVolume === "number") state.micVolume = d.micVolume;
-        if (d.cmd === "SET_SYNTH") { var v0 = (d.mode !== undefined ? d.mode : d.value); var nv = (v0 === true) ? "vocaloid" : ((v0 === false) ? "normal" : (v0 || "auto")); state.synthVocal = nv; if (state.currentSong) state.currentSong.synthVocal = nv; } if (d.cmd) broadcast({ type: "CMD", cmd: d.cmd, time: d.time, value: d.value });
+        if (d.cmd === "SET_SYNTH") { var v0 = (d.mode !== undefined ? d.mode : d.value); var nv = (v0 === true) ? "vocaloid" : ((v0 === false) ? "normal" : (v0 || "auto")); state.synthVocal = nv; if (state.currentSong) state.currentSong.synthVocal = nv; } if (d.cmd) { console.log("[WS-CMD]", d.cmd, d.time); broadcast({ type: "CMD", cmd: d.cmd, time: d.time, value: d.value }); }
         broadcastState();
-      } else if (["UI_SYNC", "TIME_UPDATE", "PCM_AUDIO", "PCM_AUDIO", "RTC_REQ", "RTC_OFFER", "RTC_ANSWER", "RTC_ICE", "RTC_STOP", "ADM_REQ", "ADM_OFFER", "ADM_ANSWER", "ADM_ICE", "ADM_STOP", "MIC_TEST_MONITOR"].includes(d.type)) { if (d.type === "MIC_TEST_MONITOR") micTestMonitorActive = !!d.enabled;
+      } else if (["UI_SYNC", "TIME_UPDATE", "PCM_AUDIO", "PCM_AUDIO", "RTC_REQ", "RTC_OFFER", "RTC_ANSWER", "RTC_ICE", "RTC_STOP", "ADM_REQ", "ADM_OFFER", "ADM_ANSWER", "ADM_ICE", "ADM_STOP", "MIC_TEST_MONITOR"].includes(d.type)) { if (d.type === "TIME_UPDATE" && attachWiiUAudioRoute.handleMsg) attachWiiUAudioRoute.handleMsg(d); if (d.type === "MIC_TEST_MONITOR") micTestMonitorActive = !!d.enabled;
         broadcast(d);
       }
     } catch (e) {}

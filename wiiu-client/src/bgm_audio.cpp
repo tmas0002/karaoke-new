@@ -53,6 +53,8 @@ static std::vector<uint8_t> gOggBlob;
 static std::atomic<bool> gNewOggReady{false};
 static std::atomic<bool> gStopDecReq{false};
 static std::atomic<bool> gDecoderBusy{false};
+static std::atomic<int32_t> gSeekReqMs{-1};
+void bgmSeekMusic(float sec) { int32_t ms = (sec < 0.0f) ? 0 : (int32_t)(sec * 1000.0f); gSeekReqMs.store(ms, std::memory_order_release); }
 
 void bgmMixMicSamples(const int16_t*, size_t) {}
 
@@ -111,13 +113,23 @@ static int decodeWorkerMain(int, void*) {
             char pcmBuf[4096];
 
             while (gDecThreadRun.load(std::memory_order_acquire) && !gStopDecReq.load(std::memory_order_acquire)) {
-                while (gDecThreadRun.load() && !gStopDecReq.load() && gAxPaused.load(std::memory_order_acquire)) {
+                int32_t reqMs = gSeekReqMs.exchange(-1, std::memory_order_acq_rel);
+                if (reqMs >= 0) {
+                    double tot = ov_time_total(&vf, -1);
+                    double target = (double)reqMs / 1000.0;
+                    if (tot > 0.5 && target > tot - 0.5) target = tot - 0.5;
+                    if (target < 0.0) target = 0.0;
+                    gMusRead.store(gMusWrite.load(std::memory_order_acquire), std::memory_order_release);
+                    ov_time_seek(&vf, target);
+                }
+                while (gDecThreadRun.load() && !gStopDecReq.load() && gAxPaused.load(std::memory_order_acquire) && gSeekReqMs.load(std::memory_order_acquire) < 0) {
                     OSSleepTicks(OSMillisecondsToTicks(20));
                 }
-                while (gDecThreadRun.load() && !gStopDecReq.load() && (gMusWrite.load() - gMusRead.load() > MUS_RING_CAP - 2048)) {
+                while (gDecThreadRun.load() && !gStopDecReq.load() && gSeekReqMs.load(std::memory_order_acquire) < 0 && (gMusWrite.load() - gMusRead.load() > MUS_RING_CAP - 2048)) {
                     OSSleepTicks(OSMillisecondsToTicks(5));
                 }
                 if (gStopDecReq.load()) break;
+                if (gSeekReqMs.load(std::memory_order_acquire) >= 0) continue;
 
                 long ret = ov_read(&vf, pcmBuf, sizeof(pcmBuf), 1, 2, 1, &bs);
                 if (ret <= 0) break;

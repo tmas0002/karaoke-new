@@ -1,3 +1,4 @@
+const { execFileSync } = require("child_process");
 const express = require("express");
 const { spawn } = require("child_process");
 const QRCode = require("qrcode");
@@ -39,6 +40,12 @@ function attachWiiUAudioRoute(app, wss, httpServer, getAuthInfo) {
         pausedElapsedSec = 0;
         isPaused = false;
         audioStarted = true;
+      } else if (d.type === "TIME_UPDATE" && typeof d.current === "number") {
+        audioStarted = true;
+        isPaused = false;
+        pausedElapsedSec = d.current;
+        songStartMs = Date.now() - d.current * 1000;
+        if (typeof d.duration === "number" && d.duration > 10 && isFinite(d.duration)) duration = Math.floor(d.duration);
       } else if (d.type === "CONTROL") {
         const cmd = String(d.cmd || "");
         if (cmd === "NEXT_SONG" || cmd === "SKIP") {
@@ -75,6 +82,27 @@ function attachWiiUAudioRoute(app, wss, httpServer, getAuthInfo) {
           if (!Number.isNaN(delta)) {
             lyricOffsetSec = Math.max(-5.0, Math.min(5.0, Number((lyricOffsetSec + delta).toFixed(2))));
           }
+        } else if (cmd === "SEEK") {
+          const t = Math.max(0, Math.min(duration, Number(d.time ?? d.value ?? 0) || 0));
+          audioStarted = true;
+          resultHoldUntil = 0;
+          pausedElapsedSec = t;
+          songStartMs = Date.now() - t * 1000;
+          broadcastAll({ type: "CMD", cmd: "SEEK", time: t });
+          broadcastAll({ type: "TIME_UPDATE", current: t, duration: duration });
+          broadcastAll({ type: "TIME_SYNC", current: t, duration: duration, playTime: { current: t, duration: duration } });
+        } else if (cmd === "PAUSE") {
+          if (audioStarted && !isPaused) {
+            pausedElapsedSec = (Date.now() - songStartMs) / 1000.0;
+            isPaused = true;
+          }
+          broadcastAll({ type: "CMD", cmd: "PAUSE" });
+        } else if (cmd === "RESUME" || cmd === "PLAY") {
+          if (audioStarted && isPaused) {
+            songStartMs = Date.now() - pausedElapsedSec * 1000;
+            isPaused = false;
+          }
+          broadcastAll({ type: "CMD", cmd: "RESUME" });
         }
       }
     } catch (e) {}
@@ -202,17 +230,26 @@ function attachWiiUAudioRoute(app, wss, httpServer, getAuthInfo) {
           pausedElapsedSec = 0;
           isPaused = false;
           audioStarted = false;
-          let rawDur = Number(st.currentSong.duration) || 0;
+          let rawDur = Number(st.currentSong.duration || st.currentSong.RunTimeTicks) || 0;
           if (rawDur > 100000) rawDur = Math.round(rawDur / 10000000);
-          duration = rawDur > 10 ? rawDur : 300;
           lyrics = [];
-          const lr = await fetch(`http://127.0.0.1:${port}/api/lyrics/${sid}`);
-          if (lr.ok) { const ld = await lr.json(); lyrics = parseElrc(ld.raw || ""); }
+          const lr = await fetch(`http://127.0.0.1:${port}/api/lyrics/${sid}`, { headers: { "X-WiiU-Client": "1" } }).catch(() => null);
+          if (lr && lr.ok) { const ld = await lr.json(); lyrics = parseElrc(ld.raw || ""); }
+          if (rawDur <= 10) {
+            try {
+              const out = execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", `http://127.0.0.1:${port}/api/wiiu/track.ogg?id=${sid}&key=0`], { timeout: 6000 }).toString().trim();
+              const probed = Math.ceil(parseFloat(out));
+              if (probed > 10) rawDur = probed;
+            } catch (e) {}
+          }
+          if (rawDur <= 10 && lyrics.length > 0) {
+            const lastT = lyrics[lyrics.length - 1].sec || 0;
+            if (lastT > 10) rawDur = Math.ceil(lastT + 8);
+          }
+          duration = rawDur > 10 ? rawDur : 240;
+          console.log(`[WiiU-Host] Song=${st.currentSong.title} Duration=${duration}s Lyrics=${lyrics.length}`);
         }
-        if (!audioStarted && Date.now() >= resultHoldUntil && (Date.now() - songStartMs) > 1000) {
-          songStartMs = Date.now();
-          audioStarted = true;
-        }
+                // 実際の再生開始通知(AUDIO_STARTED)までカウントを進めない
         const rawElapsed = audioStarted ? (isPaused ? pausedElapsedSec : Math.max(0, (Date.now() - songStartMs) / 1000.0)) : 0.0;
         const elapsed = Math.max(0, rawElapsed + lyricOffsetSec);
         let curLyr = !audioStarted ? "♪ イントロ..." : (lyrics.length > 0 ? "♪ イントロ..." : ("♪ " + st.currentSong.title));
