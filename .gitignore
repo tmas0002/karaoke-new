@@ -4,3 +4,9 @@ wiiu-client/*.wuhb
 wiiu-client/*.rpx
 wiiu-client/*.elf
 *.log
+.env
+.env.*
+!.env.example
+*.bak
+*.tmp
+routerconf*
