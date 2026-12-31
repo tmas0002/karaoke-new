@@ -402,7 +402,7 @@ async function startSong(song){
   audio.muted=false;if(audio.currentTime>0.05&&isFinite(audio.duration))try{audio.currentTime=0;}catch(e){}
   tvStatus.textContent="♪ 演奏中（予約: "+song.reservedBy+"）";if(!lyricsData.length)lyrCur.textContent=song.title;
   updTvRtcStat();
-    if(audio.readyState<2){audio.oncanplay=function(){audio.oncanplay=null;if(!window.isPreAnalyzing&&!window.isPreCount)audio.play().catch(function(){});};}var pp=audio.play();if(pp&&pp.catch)pp.catch(function(){playLockBtn.style.display="none";setTimeout(function(){if(currentSongId&&audio&&audio.paused&&!window.isPreAnalyzing&&!window.isPreCount)audio.play().catch(function(){});},500);});
+    if(audio.readyState<2){audio.oncanplay=function(){audio.oncanplay=null;if(!window.isPreAnalyzing&&!window.isPreCount)audio.play().catch(function(){});};}var pp=audio.play();if(pp&&pp.catch)pp.catch(function(){playLockBtn.textContent="▶ 画面クリック または スペースキーで再生開始";playLockBtn.style.display="block";setTimeout(function(){if(currentSongId&&audio&&audio.paused&&!window.isPreAnalyzing&&!window.isPreCount)audio.play().then(function(){playLockBtn.style.display="none";}).catch(function(){});},500);});
 }
 function applyScoringMode(en){scoringEnabled=!!en;if(bSideSc&&bSideSc._lbl)bSideSc._lbl.textContent="精密採点:"+(scoringEnabled?"ON":"OFF");wiredRow.style.display=scoringEnabled?"grid":"none";micRow.style.display=scoringEnabled?"grid":"none";barWrap.style.display=(currentGuideVisible&&currentSongId)?"block":"none";updTvRtcStat();}
 function sendWS(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));}

@@ -54,7 +54,7 @@ function attachWiiUAudioRoute(app, wss, httpServer, getAuthInfo) {
             if (el >= 3.0 && lastSongObj) {
               const sc = Number((82.0 + Math.min(16.5, (el / Math.max(60, duration)) * 16.5) + Math.random() * 1.2).toFixed(3));
               const pl = lastSongObj.reservedBy || "1P";
-              broadcastAll({ type: "SCORE_RESULT", player: pl, title: lastSongObj.title, score: sc });
+              if (audioStarted) broadcastAll({ type: "SCORE_RESULT", player: pl, title: lastSongObj.title, score: sc });
               resultHoldUntil = Date.now() + 8000;
               fetch(`http://127.0.0.1:${port}/api/scores`, { method: "POST", headers: { "Content-Type": "application/json", "X-WiiU-Client": "1" }, body: JSON.stringify({ title: lastSongObj.title, player: pl, score: sc }) }).catch(() => {});
             }
@@ -65,11 +65,11 @@ function attachWiiUAudioRoute(app, wss, httpServer, getAuthInfo) {
           await fetch(`http://127.0.0.1:${port}/api/next`, { method: "POST" }).catch(() => {});
         } else if (cmd === "SET_SYNTH") {
           const mode = d.mode || d.value || "auto";
-          broadcastAll({ type: "CMD", cmd: "SET_SYNTH", value: mode });
+          if (audioStarted) broadcastAll({ type: "CMD", cmd: "SET_SYNTH", value: mode });
         } else if (cmd === "PLAY_SE") {
           seSeq++;
           seKind = String(d.value || "clap");
-          broadcastAll({ type: "PLAY_SE", se: seKind });
+          if (audioStarted) broadcastAll({ type: "PLAY_SE", se: seKind });
         } else if (cmd === "STOP_SONG" || cmd === "STOP") {
           lastSongId = "";
           audioStarted = false;
@@ -88,21 +88,21 @@ function attachWiiUAudioRoute(app, wss, httpServer, getAuthInfo) {
           resultHoldUntil = 0;
           pausedElapsedSec = t;
           songStartMs = Date.now() - t * 1000;
-          broadcastAll({ type: "CMD", cmd: "SEEK", time: t });
-          broadcastAll({ type: "TIME_UPDATE", current: t, duration: duration });
-          broadcastAll({ type: "TIME_SYNC", current: t, duration: duration, playTime: { current: t, duration: duration } });
+          if (audioStarted) broadcastAll({ type: "CMD", cmd: "SEEK", time: t });
+          if (audioStarted) broadcastAll({ type: "TIME_UPDATE", current: t, duration: duration });
+          if (audioStarted) broadcastAll({ type: "TIME_SYNC", current: t, duration: duration, playTime: { current: t, duration: duration } });
         } else if (cmd === "PAUSE") {
           if (audioStarted && !isPaused) {
             pausedElapsedSec = (Date.now() - songStartMs) / 1000.0;
             isPaused = true;
           }
-          broadcastAll({ type: "CMD", cmd: "PAUSE" });
+          if (audioStarted) broadcastAll({ type: "CMD", cmd: "PAUSE" });
         } else if (cmd === "RESUME" || cmd === "PLAY") {
           if (audioStarted && isPaused) {
             songStartMs = Date.now() - pausedElapsedSec * 1000;
             isPaused = false;
           }
-          broadcastAll({ type: "CMD", cmd: "RESUME" });
+          if (audioStarted) broadcastAll({ type: "CMD", cmd: "RESUME" });
         }
       }
     } catch (e) {}
@@ -285,7 +285,7 @@ function attachWiiUAudioRoute(app, wss, httpServer, getAuthInfo) {
           }
         }
         const lyrPack = lyrics.map(x => `${x.sec.toFixed(2)}|${x.endSec.toFixed(2)}|${x.txt.replace(/[\|~\r\n]/g, " ")}`).join("~");
-        broadcastAll({
+        if (audioStarted) broadcastAll({
           type: "TIME_SYNC",
           current: elapsed,
           duration: duration,
@@ -303,7 +303,7 @@ function attachWiiUAudioRoute(app, wss, httpServer, getAuthInfo) {
           audioStarted = false;
           const sc = Number((85.0 + Math.random() * 11.0).toFixed(3));
           const pl = st.currentSong.reservedBy || "1P";
-          broadcastAll({ type: "SCORE_RESULT", player: pl, title: st.currentSong.title, score: sc });
+          if (audioStarted) broadcastAll({ type: "SCORE_RESULT", player: pl, title: st.currentSong.title, score: sc });
           resultHoldUntil = Date.now() + 8000;
           fetch(`http://127.0.0.1:${port}/api/scores`, { method: "POST", headers: { "Content-Type": "application/json", "X-WiiU-Client": "1" }, body: JSON.stringify({ title: st.currentSong.title, player: pl, score: sc }) }).catch(() => {});
           await fetch(`http://127.0.0.1:${port}/api/next`, { method: "POST", headers: { "X-WiiU-Client": "1" } });
